@@ -6,9 +6,10 @@
 use crate::sync::SyncState;
 use kurobar_client::SyncConfig;
 use kurobar_client::client::RelayClient;
+use kurobar_client::keys::sync_epoch_keys;
 use kurobar_client::presence::{
     MediaStatus, RemoteAction, RemoteCommand, STATUS_KIND_NOTCH, STATUS_PROTOCOL_VERSION,
-    SealedBlob, open_status, seal_command,
+    SealedBlob, open_status_with_config, seal_command,
 };
 use serde::Serialize;
 use std::collections::HashMap;
@@ -64,7 +65,7 @@ pub fn spawn_remote_loop(app: AppHandle) {
         let mut emitted: Option<RemoteStatusView> = None;
 
         loop {
-            let config = {
+            let mut config = {
                 let state = app.state::<SyncState>();
                 match SyncConfig::load(state.config_dir()) {
                     Ok(Some(config)) => config,
@@ -86,6 +87,9 @@ pub fn spawn_remote_loop(app: AppHandle) {
                 space_id = config.space_id.clone();
                 devices = None;
                 clear_status(&app, &mut emitted);
+            }
+            if sync_epoch_keys(&mut config, &client).await.unwrap_or(false) {
+                save_config(&app, &config);
             }
             if devices
                 .as_ref()
@@ -126,16 +130,13 @@ async fn refresh_status(
     else {
         return;
     };
-    let Ok(space_key) = config.space_key() else {
-        return;
-    };
     let blob = SealedBlob {
         nonce: record.nonce.clone(),
         ciphertext: record.ciphertext.clone(),
         sig: record.sig.clone(),
     };
-    let Ok(payload) = open_status(
-        &space_key,
+    let Ok(payload) = open_status_with_config(
+        config,
         &sender,
         &record.device_id,
         &record.kind,
@@ -158,6 +159,11 @@ async fn refresh_status(
     state.set(Some(view.clone()));
     let _ = app.emit("notch-status", view.clone());
     *emitted = Some(view);
+}
+
+fn save_config(app: &AppHandle, config: &SyncConfig) {
+    let state = app.state::<SyncState>();
+    let _ = config.save(state.config_dir());
 }
 
 fn clear_status(app: &AppHandle, emitted: &mut Option<RemoteStatusView>) {

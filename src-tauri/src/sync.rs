@@ -9,6 +9,7 @@ use crate::StorageState;
 use kurobar_client::client::RelayClient;
 use kurobar_client::config::{DeviceView, JoinStart, SyncConfig, SyncReport, SyncStatus};
 use kurobar_client::engine::{CURSOR_KEY, SyncEngine};
+use kurobar_client::keys::rotate_space_key;
 use kurobar_client::pairing::{JoinOutcome, JoinSession};
 use kurobar_store::{
     ensure_device_id, get_state, list_pending_outbox_db, now_unix, reset_device_id, set_state,
@@ -128,7 +129,7 @@ pub fn spawn_sync_loop(app: AppHandle) {
             };
 
             let db = app.state::<StorageState>().conn.clone();
-            let engine = match SyncEngine::new(config.clone(), db) {
+            let mut engine = match SyncEngine::new(config.clone(), db) {
                 Ok(engine) => engine,
                 Err(error) => {
                     state.update_status(|status| status.error = Some(error));
@@ -141,6 +142,9 @@ pub fn spawn_sync_loop(app: AppHandle) {
             let _guard = state.sync_lock.lock().await;
             match engine.sync_once().await {
                 Ok(report) => {
+                    if report.keys_updated {
+                        let _ = engine.config().save(&state.config_dir);
+                    }
                     let pending = engine.pending_outbox().unwrap_or(0);
                     let cursor = engine.cursor().unwrap_or(0);
                     state.update_status(|status| {
@@ -269,10 +273,14 @@ pub async fn sync_now(app: AppHandle) -> Result<SyncReport, String> {
     let config =
         SyncConfig::load(&state.config_dir)?.ok_or_else(|| "sync is not configured".to_string())?;
     let db = app.state::<StorageState>().conn.clone();
-    let engine = SyncEngine::new(config.clone(), db)?;
+    let mut engine = SyncEngine::new(config.clone(), db)?;
     let report = {
         let _guard = state.sync_lock.lock().await;
-        engine.sync_once().await?
+        let report = engine.sync_once().await?;
+        if report.keys_updated {
+            let _ = engine.config().save(&state.config_dir);
+        }
+        report
     };
     refresh_status_fields(&app, &state, &config);
     state.update_status(|status| {
@@ -303,9 +311,16 @@ pub async fn sync_revoke_device(app: AppHandle, device_id: String) -> Result<(),
     if device_id == config.device_id {
         return Err("cannot revoke the current device".into());
     }
-    RelayClient::new(&config)?
-        .revoke_device(&config.space_id, &device_id)
-        .await
+    let client = RelayClient::new(&config)?;
+    client.revoke_device(&config.space_id, &device_id).await?;
+    let mut rotated = config.clone();
+    if let Err(error) = rotate_space_key(&mut rotated, &client).await {
+        return Err(format!(
+            "device revoked, but rotating the space key failed: {error}"
+        ));
+    }
+    rotated.save(state.config_dir())?;
+    Ok(())
 }
 
 #[tauri::command]

@@ -129,8 +129,10 @@ cargo test --manifest-path ../kurobar-sync/Cargo.toml --workspace
    notifications.
 
 The device list in mobile Settings lists every space device; **Revoke** removes
-one, **Unpair** deletes the local config and resets the sync cursor (local data
-stays).
+one and rotates the space key to a new epoch, **Unpair** deletes the local config,
+resets the sync cursor, and rotates the device id (local data stays). The sync
+engine fetches epoch keys before pulling, so history stays readable and revoked
+devices cannot receive new keys.
 
 ## Notifications
 
