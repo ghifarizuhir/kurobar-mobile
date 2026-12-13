@@ -13,6 +13,9 @@ jobs:
   release:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - name: Checkout mobile
         uses: actions/checkout@v4
@@ -32,11 +35,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
       - name: Android SDK and NDK
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install \
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager | sort -V | tail -1)"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" --install \
             "platforms;android-37" \
             "build-tools;37.0.0" \
             "ndk;27.0.12077973"
@@ -69,10 +72,10 @@ jobs:
           KUROBAR_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KUROBAR_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KUROBAR_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          KUROBAR_VERSION_CODE: ${{ 10000 + github.run_number }}
           KUROBAR_TARGETS: aarch64 armv7
           KUROBAR_SPLIT_PER_ABI: "1"
         run: |
+          export KUROBAR_VERSION_CODE=$((10000 + GITHUB_RUN_NUMBER))
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             export KUROBAR_VERSION_NAME="${GITHUB_REF_NAME#v}"
           fi
