@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 use tauri::Manager;
 
 mod api;
+mod sync;
 
 pub struct StorageState {
     pub conn: Arc<Mutex<Connection>>,
@@ -22,6 +23,8 @@ pub fn run() {
             app.manage(StorageState {
                 conn: Arc::new(Mutex::new(conn)),
             });
+            app.manage(sync::SyncState::new(dir));
+            sync::spawn_sync_loop(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -34,6 +37,13 @@ pub fn run() {
             api::add_reminder,
             api::snooze_reminder,
             api::dismiss_reminder,
+            sync::sync_status,
+            sync::sync_pair_join,
+            sync::sync_pair_cancel,
+            sync::sync_now,
+            sync::sync_devices,
+            sync::sync_revoke_device,
+            sync::sync_unpair,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

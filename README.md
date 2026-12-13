@@ -1,23 +1,28 @@
 # kurobar-mobile
 
-Android companion for KuroBar. **Iteration 4** is the local-first app shell:
-Home, Notes, Reminders, Settings, local SQLite, and reminder notifications.
+Android companion for KuroBar. **Iteration 5** adds desktop pairing and
+encrypted relay sync on top of the local-first shell (Home, Notes, Reminders,
+Settings, SQLite, reminder notifications).
 
-Pairing with the desktop and the encrypted relay sync arrive in Iteration 5.
+Background sync (WorkManager) and the live-notch mirror are still later
+iterations.
 
 ## What exists
 
 - Tauri v2 Android app (APK).
 - Shared `kurobar-store` SQLite schema from `../kurobar-sync`.
+- Shared `kurobar-client`: relay HTTP client, sync engine, pairing sessions.
 - Quick capture: a reminder if the text parses as time, otherwise a note.
 - Notes list/editor with search, edit, and soft delete.
 - Reminders with snooze/dismiss and grouped timeline.
-- Local notification scheduling for future active reminders.
-- Settings with permission state, a 10-second test notification, and local counts.
+- Local notification scheduling, rescheduled after remote changes.
+- Pairing by pasting the desktop pairing link, with a 6-digit SAS check.
+- Foreground sync loop (3s) while the app process is alive.
+- Settings: sync status, device list, revoke, sync now, unpair.
 - Bottom navigation; mobile-first layout; dark KuroBar visual language.
 
-What is not here yet: pairing QR/manual code, relay sync, background sync,
-desktop device list, and the mobile live-notch mirror.
+What is not here yet: QR camera scanning, background sync/WorkManager, the
+mobile live-notch mirror, and Android 13+ runtime permission coverage.
 
 ## Toolchain
 
@@ -49,6 +54,7 @@ The app depends on the sibling `kurobar-sync` repository:
 
 ```toml
 kurobar-store = { path = "../../kurobar-sync/crates/store" }
+kurobar-client = { path = "../../kurobar-sync/crates/client" }
 ```
 
 Keep the four repos (`kurobar-core`, `kurobar-relay`, `kurobar-sync`,
@@ -102,6 +108,22 @@ The shared store/protocol tests live in `../kurobar-sync`:
 cargo test --manifest-path ../kurobar-sync/Cargo.toml --workspace
 ```
 
+## Pairing and sync
+
+1. On the desktop: **Hub → Devices & Sync → Pair a device**. The Hub shows a
+   QR code and a `kurobar://pair?...` link.
+2. On the phone: **Settings → Devices & sync**, paste the link, tap **Pair this
+   phone**.
+3. Compare the 6-digit SAS on both screens, then tap **Approve device** on the
+   desktop.
+4. The phone saves `sync.json` in app data and starts a 3-second sync loop while
+   the process is alive. Pulled notes/reminders refresh the pages and reschedule
+   notifications.
+
+The device list in mobile Settings lists every space device; **Revoke** removes
+one, **Unpair** deletes the local config and resets the sync cursor (local data
+stays).
+
 ## Notifications
 
 The app schedules each future active reminder with
@@ -139,5 +161,8 @@ UIAutomator does not expose WebView text reliably; use CDP for UI checks.
 - Notes/reminders are stored in SQLite in the app sandbox.
 - `allowBackup="false"` is set in the Android manifest.
 - Cleartext traffic is enabled only in the debug build by the Tauri template.
-- No network data is sent in this iteration.
+- Sync payloads are sealed with XChaCha20-Poly1305; the relay stores ciphertext
+  and op metadata only.
+- `sync.json` holds device + space keys in app-private storage. OS keystore
+  wrapping and key rotation are iteration 7.
 - The notification permission is optional; the app remains usable without it.

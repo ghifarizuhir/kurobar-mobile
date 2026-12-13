@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { onMount } from "svelte";
   import Icon from "../components/Icon.svelte";
   import type { NoteItem } from "../types";
   import { addNote, deleteNote, listNotes, updateNote } from "../api";
   import { firstLine, formatRelative } from "../format";
+  import { dataVersion } from "../sync";
 
   let notes = $state<NoteItem[]>([]);
   let query = $state("");
@@ -41,8 +41,8 @@
     }
   }
 
-  onMount(() => {
-    void load();
+  $effect(() => {
+    if ($dataVersion >= 0) void load();
   });
 
   function open(note: NoteItem) {

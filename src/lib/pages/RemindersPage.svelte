@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from "svelte";
   import Icon from "../components/Icon.svelte";
   import type { ReminderItem } from "../types";
   import { addReminder, dismissReminder, listReminders, snoozeReminder } from "../api";
@@ -10,6 +9,7 @@
     resyncReminders,
     type NotificationPermission,
   } from "../notifications";
+  import { dataVersion } from "../sync";
 
   let reminders = $state<ReminderItem[]>([]);
   let input = $state("");
@@ -54,8 +54,8 @@
     }
   }
 
-  onMount(() => {
-    void load();
+  $effect(() => {
+    if ($dataVersion >= 0) void load();
   });
 
   async function add(event: SubmitEvent) {

@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { onMount } from "svelte";
   import Icon from "../components/Icon.svelte";
   import type { NoteItem, ReminderItem } from "../types";
   import { addNote, addReminder, listNotes, listReminders, previewReminder } from "../api";
   import { firstLine, formatClock, formatRelative } from "../format";
   import { resyncReminders } from "../notifications";
+  import { dataVersion, syncStatus } from "../sync";
 
   interface Props {
     onNavigate: (tab: "notes" | "reminders" | "settings") => void;
@@ -45,8 +45,8 @@
     }
   }
 
-  onMount(() => {
-    void load();
+  $effect(() => {
+    if ($dataVersion >= 0) void load();
   });
 
   function isParserMessage(message: string): boolean {
@@ -215,13 +215,27 @@
 <section class="card sync-teaser">
   <div>
     <div class="eyebrow">SYNC</div>
-    <div class="card-title">Standalone for now</div>
+    <div class="card-title">
+      {$syncStatus.paired
+        ? $syncStatus.connected
+          ? "Synced with desktop"
+          : "Paired · offline"
+        : "Standalone for now"}
+    </div>
     <p class="sync-copy">
-      Notes and reminders live on this phone. Desktop pairing and relay sync arrive in
-      the next update.
+      {#if $syncStatus.paired}
+        {$syncStatus.pending_outbox} queued · {$syncStatus.last_sync_at
+          ? `last sync ${formatRelative($syncStatus.last_sync_at)}`
+          : "waiting for first sync"}. The relay sees only ciphertext.
+      {:else}
+        Pair with your desktop to carry notes and reminders between the notch and this
+        app.
+      {/if}
     </p>
   </div>
-  <span class="badge">local only</span>
+  <button class="btn btn-ghost sync-action" type="button" onclick={() => onNavigate("settings")}>
+    {$syncStatus.paired ? "Manage" : "Pair"}
+  </button>
 </section>
 
 <style>
@@ -391,5 +405,12 @@
     font-size: 11px;
     line-height: 1.5;
     max-width: 32ch;
+  }
+
+  .sync-action {
+    height: 34px;
+    padding: 0 12px;
+    font-size: 11px;
+    flex: none;
   }
 </style>

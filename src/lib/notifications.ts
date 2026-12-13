@@ -39,8 +39,21 @@ function notificationId(id: number): number {
  * Cancel this app's scheduled notifications and schedule every future active
  * reminder. Due-in-the-past reminders are left to the in-app list; Android
  * exact alarms are best-effort.
+ *
+ * Calls are serialized: a pull-triggered reschedule and a page load can race,
+ * and `cancelAll` from the second call must not wipe the first call's alarms.
  */
-export async function resyncReminders(reminders: ReminderItem[]): Promise<number> {
+export function resyncReminders(reminders: ReminderItem[]): Promise<number> {
+  queue = queue.then(
+    () => reschedule(reminders),
+    () => reschedule(reminders)
+  );
+  return queue;
+}
+
+let queue: Promise<number> = Promise.resolve(0);
+
+async function reschedule(reminders: ReminderItem[]): Promise<number> {
   if (!(await isPermissionGranted())) return 0;
   await cancelAll();
   const now = Date.now();

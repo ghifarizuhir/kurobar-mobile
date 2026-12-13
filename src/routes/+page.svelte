@@ -4,6 +4,7 @@
   import NotesPage from "../lib/pages/NotesPage.svelte";
   import RemindersPage from "../lib/pages/RemindersPage.svelte";
   import SettingsPage from "../lib/pages/SettingsPage.svelte";
+  import { startSyncBridge, syncStatus } from "../lib/sync";
 
   type Tab = "home" | "notes" | "reminders" | "settings";
 
@@ -15,6 +16,10 @@
   ];
 
   let active = $state<Tab>("home");
+
+  $effect(() => {
+    void startSyncBridge();
+  });
 </script>
 
 <svelte:head>
@@ -32,7 +37,13 @@
       <span class="brand-mark" aria-hidden="true"></span>
       <span>kurobar</span>
     </div>
-    <span class="badge">mobile · local</span>
+    <span class="badge" class:green={$syncStatus.connected}>
+      {$syncStatus.paired
+        ? $syncStatus.connected
+          ? "mobile · synced"
+          : "mobile · paired"
+        : "mobile · local"}
+    </span>
   </header>
 
   <main class="content">

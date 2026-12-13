@@ -1,5 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { NoteItem, ParsedReminder, ReminderItem } from "./types";
+import type {
+  DeviceView,
+  JoinStart,
+  NoteItem,
+  ParsedReminder,
+  ReminderItem,
+  SyncReport,
+  SyncStatus,
+} from "./types";
 
 export async function listNotes(): Promise<NoteItem[]> {
   return invoke<NoteItem[]>("list_notes");
@@ -35,4 +43,32 @@ export async function snoozeReminder(id: number): Promise<void> {
 
 export async function dismissReminder(id: number): Promise<void> {
   await invoke("dismiss_reminder", { id });
+}
+
+export async function syncStatus(): Promise<SyncStatus> {
+  return invoke<SyncStatus>("sync_status");
+}
+
+export async function syncPairJoin(uri: string): Promise<JoinStart> {
+  return invoke<JoinStart>("sync_pair_join", { uri });
+}
+
+export async function syncPairCancel(): Promise<void> {
+  await invoke("sync_pair_cancel");
+}
+
+export async function syncNow(): Promise<SyncReport> {
+  return invoke<SyncReport>("sync_now");
+}
+
+export async function syncDevices(): Promise<DeviceView[]> {
+  return invoke<DeviceView[]>("sync_devices");
+}
+
+export async function syncRevokeDevice(deviceId: string): Promise<void> {
+  await invoke("sync_revoke_device", { deviceId });
+}
+
+export async function syncUnpair(): Promise<void> {
+  await invoke("sync_unpair");
 }

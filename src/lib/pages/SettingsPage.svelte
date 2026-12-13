@@ -6,7 +6,19 @@
     scheduleTestNotification,
     type NotificationPermission,
   } from "../notifications";
-  import { listNotes, listReminders } from "../api";
+  import {
+    listNotes,
+    listReminders,
+    syncDevices,
+    syncNow,
+    syncPairCancel,
+    syncPairJoin,
+    syncRevokeDevice,
+    syncUnpair,
+  } from "../api";
+  import { formatRelative } from "../format";
+  import { refreshSyncStatus, syncStatus } from "../sync";
+  import type { DeviceView, JoinStart } from "../types";
 
   let permission = $state<NotificationPermission>("prompt");
   let noteCount = $state(0);
@@ -14,6 +26,18 @@
   let message = $state("");
   let error = $state("");
   let busy = $state(false);
+
+  let pairingUri = $state("");
+  let joinStart = $state<JoinStart | null>(null);
+  let devices = $state<DeviceView[]>([]);
+  let devicesError = $state("");
+
+  let sas = $derived(
+    joinStart ? joinStart.sas.replace(/^(\d{3})(\d{3})$/, "$1 $2") : ""
+  );
+  let relayHost = $derived(
+    $syncStatus.relay_url?.replace(/^https?:\/\//, "") ?? "relay"
+  );
 
   async function load() {
     permission = await permissionState();
@@ -27,8 +51,31 @@
     }
   }
 
+  async function loadDevices() {
+    if (!$syncStatus.paired) {
+      devices = [];
+      return;
+    }
+    try {
+      devices = await syncDevices();
+      devicesError = "";
+    } catch (err) {
+      devicesError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
   onMount(() => {
     void load();
+    void refreshSyncStatus();
+  });
+
+  $effect(() => {
+    if ($syncStatus.paired) {
+      if (joinStart) joinStart = null;
+      void loadDevices();
+    } else {
+      devices = [];
+    }
   });
 
   async function enable() {
@@ -51,19 +98,251 @@
       busy = false;
     }
   }
+
+  async function pair() {
+    const uri = pairingUri.trim();
+    if (!uri || busy) return;
+    busy = true;
+    error = "";
+    message = "";
+    try {
+      joinStart = await syncPairJoin(uri);
+      pairingUri = "";
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function cancelPair() {
+    try {
+      await syncPairCancel();
+    } catch {
+      // Cancelling is best-effort; clearing the local view is enough.
+    }
+    joinStart = null;
+  }
+
+  async function runSync() {
+    busy = true;
+    error = "";
+    message = "";
+    try {
+      const report = await syncNow();
+      await refreshSyncStatus();
+      await load();
+      await loadDevices();
+      message = `Synced · pushed ${report.pushed} · pulled ${report.pulled} · applied ${report.applied}`;
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function revoke(device: DeviceView) {
+    if (!window.confirm(`Revoke ${device.name}? It will stop syncing immediately.`)) {
+      return;
+    }
+    busy = true;
+    error = "";
+    try {
+      await syncRevokeDevice(device.id);
+      await loadDevices();
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function unpair() {
+    if (!window.confirm("Unpair this phone? Local notes and reminders stay on the device.")) {
+      return;
+    }
+    busy = true;
+    error = "";
+    try {
+      await syncUnpair();
+      joinStart = null;
+      devices = [];
+      await refreshSyncStatus();
+      message = "Unpaired. Local data is still here.";
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function seenLabel(value: string | null): string {
+    if (!value) return "never seen";
+    const ts = Math.floor(new Date(value).getTime() / 1000);
+    if (!Number.isFinite(ts)) return "never seen";
+    return `seen ${formatRelative(ts)}`;
+  }
+
+  function deviceLabel(device: DeviceView): string {
+    return `${device.platform} · ${seenLabel(device.last_seen_at)}`;
+  }
 </script>
 
 <div class="page-head">
   <div>
-    <div class="eyebrow">LOCAL</div>
+    <div class="eyebrow">DEVICE</div>
     <h1 class="page-title">Settings</h1>
-    <p class="page-desc">This device, its data, and what comes next.</p>
+    <p class="page-desc">This phone, its sync, and what comes next.</p>
   </div>
+  <span class="badge" class:green={$syncStatus.paired && $syncStatus.connected}>
+    {$syncStatus.paired ? ($syncStatus.connected ? "synced" : "paired") : "local only"}
+  </span>
 </div>
 
 {#if error}
   <div class="error">{error}</div>
 {/if}
+{#if $syncStatus.error}
+  <div class="error">Sync: {$syncStatus.error}</div>
+{/if}
+
+<section class="card section">
+  <div class="section-head">
+    <div>
+      <div class="section-title">Devices &amp; sync</div>
+      <div class="section-hint">
+        {#if $syncStatus.paired}
+          Encrypted through {relayHost}. Notes and reminders follow your notch.
+        {:else}
+          Pair with your desktop through a self-hosted relay. The relay only sees
+          ciphertext.
+        {/if}
+      </div>
+    </div>
+    <span class="badge" class:green={$syncStatus.paired && $syncStatus.connected}>
+      {#if !$syncStatus.paired}
+        not paired
+      {:else if $syncStatus.connected}
+        online
+      {:else}
+        offline
+      {/if}
+    </span>
+  </div>
+
+  {#if $syncStatus.paired}
+    <div class="stats">
+      <div>
+        <div class="stat-value">{$syncStatus.pending_outbox}</div>
+        <div class="stat-label">queued</div>
+      </div>
+      <div>
+        <div class="stat-value">{$syncStatus.cursor}</div>
+        <div class="stat-label">cursor</div>
+      </div>
+      <div>
+        <div class="stat-value small">
+          {$syncStatus.last_sync_at ? formatRelative($syncStatus.last_sync_at) : "—"}
+        </div>
+        <div class="stat-label">last sync</div>
+      </div>
+    </div>
+
+    <div class="rows">
+      <div class="kv">
+        <span>Space</span>
+        <code>{$syncStatus.space_id?.slice(0, 14) ?? "—"}…</code>
+      </div>
+      <div class="kv">
+        <span>This phone</span>
+        <span>{$syncStatus.device_name ?? "Android"}</span>
+      </div>
+      <div class="kv">
+        <span>Relay</span>
+        <code>{relayHost}</code>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" type="button" onclick={runSync} disabled={busy}>
+        {busy ? "Syncing…" : "Sync now"}
+      </button>
+      <button class="btn" type="button" onclick={loadDevices} disabled={busy}>
+        Refresh devices
+      </button>
+      <button class="btn btn-ghost danger" type="button" onclick={unpair} disabled={busy}>
+        Unpair
+      </button>
+    </div>
+
+    {#if devicesError}
+      <p class="saved error-text">Devices: {devicesError}</p>
+    {/if}
+
+    <div class="device-list">
+      {#each devices as device (device.id)}
+        <div class="device" class:muted={!!device.revoked_at}>
+          <div class="device-main">
+            <span class="device-dot" class:online={device.id === $syncStatus.device_id && $syncStatus.connected}></span>
+            <div>
+              <div class="device-name">
+                {device.name}
+                {#if device.id === $syncStatus.device_id}<span class="badge green">this phone</span>{/if}
+                {#if device.revoked_at}<span class="badge amber">revoked</span>{/if}
+              </div>
+              <div class="device-meta">{deviceLabel(device)}</div>
+            </div>
+          </div>
+          {#if device.id !== $syncStatus.device_id && !device.revoked_at}
+            <button class="btn btn-ghost btn-small" type="button" onclick={() => revoke(device)} disabled={busy}>
+              Revoke
+            </button>
+          {/if}
+        </div>
+      {/each}
+      {#if devices.length === 0 && !devicesError}
+        <div class="empty-line">No devices loaded yet.</div>
+      {/if}
+    </div>
+  {:else if joinStart}
+    <div class="pair-wait">
+      <div class="sas">{sas}</div>
+      <p>
+        Compare this code with the desktop, then tap <strong>Approve device</strong>
+        there. Pairing expires {formatRelative(Math.floor(new Date(joinStart.expires_at).getTime() / 1000))}.
+      </p>
+      <button class="btn" type="button" onclick={cancelPair}>Cancel pairing</button>
+    </div>
+  {:else}
+    <div class="pair-form">
+      <label class="field" for="pairing-uri">
+        <span>Pairing link</span>
+        <textarea
+          id="pairing-uri"
+          class="input pair-input"
+          bind:value={pairingUri}
+          placeholder="kurobar://pair?relay=…&pair=…&token=…"
+          spellcheck="false"
+          rows="3"
+        ></textarea>
+      </label>
+      <button
+        class="btn btn-primary"
+        type="button"
+        onclick={pair}
+        disabled={busy || !pairingUri.trim()}
+      >
+        {busy ? "Joining…" : "Pair this phone"}
+      </button>
+      <p class="hint">
+        On the desktop open <strong>Hub → Devices &amp; Sync</strong>, choose
+        <strong>Pair a device</strong>, and copy the link.
+      </p>
+    </div>
+  {/if}
+
+  {#if message}<p class="saved">{message}</p>{/if}
+</section>
 
 <section class="card section">
   <div class="section-head">
@@ -83,14 +362,13 @@
       {busy ? "Scheduling…" : "Test in 10s"}
     </button>
   </div>
-  {#if message}<p class="saved">{message}</p>{/if}
 </section>
 
 <section class="card section">
   <div class="section-head">
     <div>
       <div class="section-title">Local data</div>
-      <div class="section-hint">Stored in SQLite on this device. No account required.</div>
+      <div class="section-hint">Stored in SQLite on this device. Sync never uploads plaintext.</div>
     </div>
     <span class="badge green">on device</span>
   </div>
@@ -104,28 +382,9 @@
       <div class="stat-label">reminders</div>
     </div>
     <div>
-      <div class="stat-value">0600</div>
-      <div class="stat-label">sync keys later</div>
+      <div class="stat-value small">{$syncStatus.paired ? "E2E" : "local"}</div>
+      <div class="stat-label">sync mode</div>
     </div>
-  </div>
-</section>
-
-<section class="card section">
-  <div class="section-head">
-    <div>
-      <div class="section-title">Devices & sync</div>
-      <div class="section-hint">
-        Pairing with your desktop and the encrypted relay arrives in the next update.
-      </div>
-    </div>
-    <span class="badge">not paired</span>
-  </div>
-  <div class="placeholder">
-    <div class="placeholder-orb"></div>
-    <p>
-      For now this phone is a standalone capture surface. When pairing lands, your
-      notes and reminders will follow you between the notch and this app.
-    </p>
   </div>
 </section>
 
@@ -133,13 +392,14 @@
   <div class="section-head">
     <div>
       <div class="section-title">About</div>
-      <div class="section-hint">KuroBar Mobile · iteration 4 shell</div>
+      <div class="section-hint">KuroBar Mobile · iteration 5</div>
     </div>
     <span class="badge">v0.1</span>
   </div>
   <p class="about">
-    Built with Tauri v2, Svelte 5, and the shared KuroBar SQLite store. The notch
-    live mirror and remote media controls are planned after sync.
+    Built with Tauri v2, Svelte 5, and the shared KuroBar sync client. Pairing
+    uses X25519 plus a 6-digit SAS; notes and reminders are sealed with
+    XChaCha20-Poly1305 before they reach the relay.
   </p>
 </section>
 
@@ -170,6 +430,7 @@
 
   .actions {
     margin-top: 13px;
+    flex-wrap: wrap;
   }
 
   .saved {
@@ -177,6 +438,10 @@
     color: var(--green);
     font-size: 11px;
     line-height: 1.5;
+  }
+
+  .saved.error-text {
+    color: var(--red);
   }
 
   .stats {
@@ -191,6 +456,7 @@
     background: rgba(0, 0, 0, 0.16);
     border-radius: 12px;
     padding: 11px;
+    min-width: 0;
   }
 
   .stat-value {
@@ -199,42 +465,180 @@
     letter-spacing: -0.03em;
   }
 
+  .stat-value.small {
+    font-size: 13px;
+    line-height: 1.9;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .stat-label {
     color: var(--muted);
     font-size: 10px;
     margin-top: 2px;
   }
 
-  .placeholder {
-    margin-top: 13px;
-    border: 1px dashed rgba(255, 255, 255, 0.14);
-    border-radius: 13px;
-    padding: 14px;
+  .rows {
+    margin-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+
+  .kv {
     display: flex;
-    gap: 11px;
-    align-items: flex-start;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 12px;
   }
 
-  .placeholder-orb {
-    width: 30px;
-    height: 30px;
-    border-radius: 999px;
-    background:
-      radial-gradient(circle at 35% 30%, #c6bcff, #6d5dfc 45%, transparent 70%),
-      rgba(109, 93, 252, 0.2);
-    box-shadow: 0 0 24px rgba(109, 93, 252, 0.4);
-    flex: none;
+  .kv > span:first-child {
+    color: var(--muted);
   }
 
-  .placeholder p,
-  .about {
+  .kv code {
+    font-size: 11px;
+    color: var(--soft);
+  }
+
+  .pair-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .pair-input {
+    height: auto;
+    padding: 10px 12px;
+    font-size: 11px;
+    line-height: 1.5;
+    resize: none;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  .hint {
     margin: 0;
     color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  .pair-wait {
+    margin-top: 14px;
+    border: 1px solid rgba(140, 124, 255, 0.32);
+    background: rgba(109, 93, 252, 0.09);
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+  }
+
+  .pair-wait p {
+    margin: 0;
+    color: var(--soft);
     font-size: 11px;
     line-height: 1.55;
   }
 
+  .sas {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    color: #d9d3ff;
+    text-shadow: 0 0 22px rgba(140, 124, 255, 0.55);
+  }
+
+  .device-list {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .device {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    padding: 10px 11px;
+    background: rgba(0, 0, 0, 0.16);
+  }
+
+  .device.muted {
+    opacity: 0.55;
+  }
+
+  .device-main {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .device-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: #596070;
+    flex: none;
+  }
+
+  .device-dot.online {
+    background: var(--green);
+    box-shadow: 0 0 10px rgba(117, 240, 176, 0.7);
+  }
+
+  .device-name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .device-name .badge {
+    padding: 2px 7px;
+    font-size: 9px;
+  }
+
+  .device-meta {
+    color: var(--muted);
+    font-size: 10px;
+    margin-top: 2px;
+  }
+
+  .btn-small {
+    height: 34px;
+    padding: 0 11px;
+    font-size: 11px;
+  }
+
+  .danger {
+    color: var(--red);
+    border-color: rgba(255, 143, 143, 0.28);
+  }
+
+  .empty-line {
+    color: var(--muted);
+    font-size: 11px;
+    text-align: center;
+    padding: 6px 0;
+  }
+
   .about {
-    margin-top: 11px;
+    margin: 11px 0 0;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.55;
   }
 </style>

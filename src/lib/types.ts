@@ -18,3 +18,40 @@ export interface ParsedReminder {
   due_at: number;
   formatted_due: string;
 }
+
+export interface SyncStatus {
+  paired: boolean;
+  connected: boolean;
+  relay_url: string | null;
+  space_id: string | null;
+  device_id: string | null;
+  device_name: string | null;
+  cursor: number;
+  pending_outbox: number;
+  last_sync_at: number | null;
+  error: string | null;
+}
+
+export interface DeviceView {
+  id: string;
+  name: string;
+  platform: string;
+  ed25519_pub: string;
+  x25519_pub: string;
+  created_at: string;
+  last_seen_at: string | null;
+  revoked_at: string | null;
+}
+
+export interface JoinStart {
+  space_id: string;
+  sas: string;
+  expires_at: string;
+}
+
+export interface SyncReport {
+  pushed: number;
+  pulled: number;
+  applied: number;
+  updated: string[];
+}
