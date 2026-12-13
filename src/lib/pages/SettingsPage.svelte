@@ -7,6 +7,8 @@
     type NotificationPermission,
   } from "../notifications";
   import {
+    clearCrashReports,
+    crashReports,
     listNotes,
     listReminders,
     syncDevices,
@@ -18,7 +20,7 @@
   } from "../api";
   import { formatRelative } from "../format";
   import { refreshSyncStatus, syncStatus } from "../sync";
-  import type { DeviceView, JoinStart } from "../types";
+  import type { CrashReport, DeviceView, JoinStart } from "../types";
 
   let permission = $state<NotificationPermission>("prompt");
   let noteCount = $state(0);
@@ -32,6 +34,8 @@
   let devices = $state<DeviceView[]>([]);
   let devicesError = $state("");
   let confirmUnpair = $state(false);
+  let reports = $state<CrashReport[]>([]);
+  let diagnosticsMessage = $state("");
 
   let sas = $derived(
     joinStart ? joinStart.sas.replace(/^(\d{3})(\d{3})$/, "$1 $2") : ""
@@ -84,8 +88,58 @@
 
   onMount(() => {
     void load();
+    void loadReports();
     void refreshSyncStatus();
   });
+
+  async function loadReports() {
+    try {
+      reports = await crashReports();
+    } catch {
+      // Diagnostics are optional; a failed read must not break Settings.
+    }
+  }
+
+  async function copyText(text: string): Promise<boolean> {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall back for WebViews where the async clipboard is unavailable.
+    }
+    try {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.focus();
+      area.select();
+      const copied = document.execCommand("copy");
+      area.remove();
+      return copied;
+    } catch {
+      return false;
+    }
+  }
+
+  async function copyLatestReport() {
+    const latest = reports[0];
+    if (!latest) return;
+    diagnosticsMessage = (await copyText(latest.body))
+      ? "Latest crash report copied"
+      : "Clipboard is unavailable";
+  }
+
+  async function clearReports() {
+    try {
+      await clearCrashReports();
+      reports = [];
+      diagnosticsMessage = "Crash reports cleared";
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+    }
+  }
 
   $effect(() => {
     if ($syncStatus.paired) {
@@ -429,6 +483,38 @@
 <section class="card section">
   <div class="section-head">
     <div>
+      <div class="section-title">Diagnostics</div>
+      <div class="section-hint">
+        Crash reports stay on this device. They contain a message, stack, app
+        version, and platform only.
+      </div>
+    </div>
+    <span class="badge" class:amber={reports.length > 0}>{reports.length}</span>
+  </div>
+  {#if reports.length > 0}
+    <div class="rows">
+      <div class="kv">
+        <span>Latest report</span>
+        <span>{formatRelative(reports[0].created_at)}</span>
+      </div>
+    </div>
+  {:else}
+    <p class="hint">No crashes recorded.</p>
+  {/if}
+  <div class="actions">
+    <button class="btn" type="button" onclick={copyLatestReport} disabled={reports.length === 0}>
+      Copy latest
+    </button>
+    <button class="btn btn-ghost danger" type="button" onclick={clearReports} disabled={reports.length === 0}>
+      Clear
+    </button>
+  </div>
+  {#if diagnosticsMessage}<p class="saved">{diagnosticsMessage}</p>{/if}
+</section>
+
+<section class="card section">
+  <div class="section-head">
+    <div>
       <div class="section-title">Notifications</div>
       <div class="section-hint">Reminders can alert you while the app is closed.</div>
     </div>
@@ -474,7 +560,7 @@
   <div class="section-head">
     <div>
       <div class="section-title">About</div>
-      <div class="section-hint">KuroBar Mobile · iteration 7b</div>
+      <div class="section-hint">KuroBar Mobile · 1.0</div>
     </div>
     <span class="badge">v0.1</span>
   </div>

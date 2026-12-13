@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  CrashReport,
   DeviceView,
   JoinStart,
   NoteItem,
@@ -44,6 +45,14 @@ export async function snoozeReminder(id: number): Promise<void> {
 
 export async function dismissReminder(id: number): Promise<void> {
   await invoke("dismiss_reminder", { id });
+}
+
+export async function crashReports(): Promise<CrashReport[]> {
+  return invoke<CrashReport[]>("crash_reports");
+}
+
+export async function clearCrashReports(): Promise<void> {
+  await invoke("crash_clear");
 }
 
 export async function syncStatus(): Promise<SyncStatus> {

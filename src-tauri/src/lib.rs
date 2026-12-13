@@ -6,6 +6,7 @@ use tauri::Manager;
 mod api;
 #[cfg(target_os = "android")]
 mod bridge;
+mod crash;
 mod remote;
 #[cfg(target_os = "android")]
 mod secure;
@@ -23,6 +24,7 @@ pub fn run() {
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
+            crash::install(&dir);
             let conn =
                 init_connection(&dir.join("notch.db")).map_err(std::io::Error::other)?;
             app.manage(StorageState {
@@ -44,6 +46,8 @@ pub fn run() {
             api::add_reminder,
             api::snooze_reminder,
             api::dismiss_reminder,
+            crash::crash_reports,
+            crash::crash_clear,
             sync::sync_status,
             sync::sync_pair_join,
             sync::sync_pair_cancel,

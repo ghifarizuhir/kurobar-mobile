@@ -33,6 +33,12 @@ export interface SyncStatus {
   protection?: string | null;
 }
 
+export interface CrashReport {
+  file: string;
+  created_at: number;
+  body: string;
+}
+
 export interface DeviceView {
   id: string;
   name: string;

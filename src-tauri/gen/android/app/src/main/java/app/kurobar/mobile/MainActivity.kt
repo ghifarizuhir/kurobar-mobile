@@ -4,6 +4,7 @@ import android.os.Bundle
 
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
+    CrashReporter.install(this)
     // Protect sync secrets before Tauri's setup loads the config.
     SyncNative.installKeystore()
     // Keep the WebView inside the system bars. The overlay UI draws its own

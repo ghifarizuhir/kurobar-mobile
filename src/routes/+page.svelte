@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import Icon from "../lib/components/Icon.svelte";
+  import Onboarding from "../lib/components/Onboarding.svelte";
   import HomePage from "../lib/pages/HomePage.svelte";
   import NotesPage from "../lib/pages/NotesPage.svelte";
   import RemindersPage from "../lib/pages/RemindersPage.svelte";
   import SettingsPage from "../lib/pages/SettingsPage.svelte";
-  import { startSyncBridge, syncStatus } from "../lib/sync";
+  import { refreshSyncStatus, startSyncBridge, syncStatus } from "../lib/sync";
   import { startRemoteBridge } from "../lib/remote";
 
   type Tab = "home" | "notes" | "reminders" | "settings";
@@ -17,11 +19,43 @@
   ];
 
   let active = $state<Tab>("home");
+  let showOnboarding = $state(false);
+  const ONBOARDING_KEY = "kurobar.onboarded.v1";
 
   $effect(() => {
     void startSyncBridge();
     void startRemoteBridge();
   });
+
+  onMount(() => {
+    void (async () => {
+      await startSyncBridge();
+      const status = await refreshSyncStatus();
+      let seen = false;
+      try {
+        seen = localStorage.getItem(ONBOARDING_KEY) === "1";
+      } catch {
+        // Storage can be unavailable in restricted WebViews.
+      }
+      if (!seen && !(status?.paired ?? $syncStatus.paired)) {
+        showOnboarding = true;
+      }
+    })();
+  });
+
+  function finishOnboarding() {
+    try {
+      localStorage.setItem(ONBOARDING_KEY, "1");
+    } catch {
+      // The welcome can reappear when storage is unavailable.
+    }
+    showOnboarding = false;
+  }
+
+  function pairFromOnboarding() {
+    finishOnboarding();
+    active = "settings";
+  }
 </script>
 
 <svelte:head>
@@ -75,6 +109,10 @@
     {/each}
   </nav>
 </div>
+
+{#if showOnboarding}
+  <Onboarding onDone={finishOnboarding} onPair={pairFromOnboarding} />
+{/if}
 
 <style>
   .shell {
