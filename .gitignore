@@ -8,3 +8,11 @@ node_modules
 !.env.example
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Android release secrets
+*.jks
+*.keystore
+keystore.properties
+
+# Local distribution artifacts
+/dist

@@ -1,11 +1,8 @@
 # kurobar-mobile
 
-Android companion for KuroBar. **Iteration 5** adds desktop pairing and
-encrypted relay sync on top of the local-first shell (Home, Notes, Reminders,
-Settings, SQLite, reminder notifications).
-
-Background sync (WorkManager) and the live-notch mirror are still later
-iterations.
+Android companion for KuroBar. **Iteration 8** adds release signing, CI,
+onboarding, local crash reports, Android Keystore config sealing, WorkManager
+background sync, and encrypted desktop pairing on top of the local-first shell.
 
 ## What exists
 
@@ -21,8 +18,12 @@ iterations.
 - WorkManager background sync (15 min periodic, plus a pass shortly after
   leaving the app) with retry/backoff and a low-priority notification.
 - `sync.json` is sealed with an Android Keystore AES-256-GCM key.
-- Settings: sync status, key storage, background sync, device list, revoke,
-  sync now, unpair, and recovery guidance.
+- First-run onboarding: local-first explanation, pairing shortcut, and
+  notification permission.
+- Local crash reports (Rust panics + Kotlin uncaught exceptions) with copy/clear
+  in Settings. Nothing is uploaded automatically.
+- Settings: sync status, key storage, background sync, diagnostics, device
+  list, revoke, sync now, unpair, and recovery guidance.
 - Home "Live from Desktop" card: now playing, progress, play/pause, prev/next,
   volume and mute, with a stale/offline state.
 - Bottom navigation; mobile-first layout; dark KuroBar visual language.
@@ -66,6 +67,25 @@ kurobar-client = { path = "../../kurobar-sync/crates/client" }
 
 Keep the four repos (`kurobar-core`, `kurobar-relay`, `kurobar-sync`,
 `kurobar-mobile`) next to each other during development.
+
+## Release build
+
+The release APK is signed by `scripts/android-release.sh`; it verifies the
+signature with `apksigner` and writes a SHA-256 file. Configure either
+`src-tauri/gen/android/keystore.properties` or the `KUROBAR_*` environment
+variables described in
+[`../kurobar-core/docs/mobile-sync/release.md`](../kurobar-core/docs/mobile-sync/release.md).
+
+```bash
+KUROBAR_KEYSTORE=/path/kurobar-release.jks \
+KUROBAR_KEYSTORE_PASSWORD=… \
+KUROBAR_KEY_ALIAS=kurobar \
+KUROBAR_KEY_PASSWORD=… \
+KUROBAR_TARGETS="aarch64 armv7" ./scripts/android-release.sh
+```
+
+Tag pushes (`v*`) run `.github/workflows/release.yml`, which builds the signed
+APKs from repository secrets and publishes a GitHub release.
 
 ## Build
 

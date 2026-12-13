@@ -19,3 +19,14 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# WorkManager creates its Room database implementation reflectively.
+-keep class androidx.work.impl.WorkDatabase_Impl { *; }
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep class * extends androidx.work.Worker { *; }
+-keep class app.kurobar.mobile.SyncWorker { *; }
+
+# Classes looked up by name from Rust/JNI or WorkManager.
+-keep class app.kurobar.mobile.KeystoreHelper { *; }
+-keep class app.kurobar.mobile.SyncNative { *; }
+-keep class app.kurobar.mobile.CrashReporter { *; }
+-keepclasseswithmembernames class * { native <methods>; }
