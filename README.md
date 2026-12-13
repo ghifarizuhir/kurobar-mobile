@@ -79,21 +79,27 @@ workers) because this machine has 7.5 GB RAM.
 
 ## Run on emulator
 
-```bash
-avdmanager create avd -n kurobar_api30 \
-  -k "system-images;android-30;google_apis;x86_64" -d "Nexus 5"
+This machine is memory-constrained (7.5 GB). The stable target is an AOSP API
+30 image with a 1 GB guest; the `google_apis` image is forced to 2 GB by the
+emulator and gets OOM-killed.
 
-emulator -avd kurobar_api30 -no-window -no-audio -no-boot-anim \
-  -gpu swiftshader_indirect -memory 1280 -cores 1 -skin 720x1280 \
-  -camera-back none -camera-front none
+```bash
+sdkmanager "system-images;android-30;default;x86_64"
+avdmanager create avd -n kurobar_aosp \
+  -k "system-images;android-30;default;x86_64" -d pixel_2
+
+emulator -avd kurobar_aosp -no-window -no-audio -no-boot-anim \
+  -no-snapshot -gpu swiftshader_indirect -memory 1024
 
 adb install -r path/to/app-universal-debug.apk
+adb shell wm size 720x1280
 adb shell wm density 320
 adb shell am start -n app.kurobar.mobile/.MainActivity
 ```
 
-The first paint can take 20–30 seconds on this emulator. API 35 crashes under
-memory pressure here; API 30 is the stable test target.
+The first paint can take 10–30 seconds. `MainActivity.kt` intentionally does
+not call `enableEdgeToEdge()`: the app draws its own bottom tab bar and must
+stay inside the system navigation bar.
 
 ## Checks
 
