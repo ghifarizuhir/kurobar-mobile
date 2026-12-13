@@ -55,3 +55,28 @@ export interface SyncReport {
   applied: number;
   updated: string[];
 }
+
+export interface MediaStatus {
+  has_media: boolean;
+  playing: boolean;
+  title: string;
+  artist: string;
+  source_app: string;
+  position_secs: number;
+  duration_secs: number;
+  shuffle: boolean;
+  repeat: boolean;
+}
+
+export interface VolumeStatus {
+  percent: number;
+  muted: boolean;
+}
+
+export interface RemoteStatus {
+  device_id: string;
+  device_name: string;
+  updated_at: number;
+  media: MediaStatus;
+  volume: VolumeStatus;
+}

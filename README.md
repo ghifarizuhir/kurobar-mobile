@@ -19,10 +19,12 @@ iterations.
 - Pairing by pasting the desktop pairing link, with a 6-digit SAS check.
 - Foreground sync loop (3s) while the app process is alive.
 - Settings: sync status, device list, revoke, sync now, unpair.
+- Home "Live from Desktop" card: now playing, progress, play/pause, prev/next,
+  volume and mute, with a stale/offline state.
 - Bottom navigation; mobile-first layout; dark KuroBar visual language.
 
-What is not here yet: QR camera scanning, background sync/WorkManager, the
-mobile live-notch mirror, and Android 13+ runtime permission coverage.
+What is not here yet: QR camera scanning, background sync/WorkManager,
+artwork/seek controls, and Android 13+ runtime permission coverage.
 
 ## Toolchain
 

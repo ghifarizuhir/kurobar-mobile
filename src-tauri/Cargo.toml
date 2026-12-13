@@ -27,6 +27,7 @@ rusqlite = { version = "0.32", features = ["bundled"] }
 kurobar-store = { path = "../../kurobar-sync/crates/store" }
 kurobar-client = { path = "../../kurobar-sync/crates/client" }
 tokio = { version = "1", features = ["sync", "time"] }
+uuid = { version = "1", features = ["v7"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

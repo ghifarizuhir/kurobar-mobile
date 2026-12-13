@@ -1,10 +1,11 @@
 <script lang="ts">
   import Icon from "../components/Icon.svelte";
   import type { NoteItem, ReminderItem } from "../types";
-  import { addNote, addReminder, listNotes, listReminders, previewReminder } from "../api";
+  import { addNote, addReminder, listNotes, listReminders, notchCommand, previewReminder } from "../api";
   import { firstLine, formatClock, formatRelative } from "../format";
   import { resyncReminders } from "../notifications";
   import { dataVersion, syncStatus } from "../sync";
+  import { remoteStatus } from "../remote";
 
   interface Props {
     onNavigate: (tab: "notes" | "reminders" | "settings") => void;
@@ -33,6 +34,60 @@
       day: "numeric",
     })
   );
+
+  let clock = $state(Date.now());
+  $effect(() => {
+    const timer = setInterval(() => (clock = Date.now()), 1000);
+    return () => clearInterval(timer);
+  });
+
+  let live = $derived($remoteStatus);
+  let liveStale = $derived(live ? Math.floor(clock / 1000) - live.updated_at > 8 : true);
+  let livePosition = $derived.by(() => {
+    if (!live?.media.has_media) return 0;
+    const elapsed = live.media.playing
+      ? Math.max(0, Math.floor(clock / 1000) - live.updated_at)
+      : 0;
+    const position = live.media.position_secs + elapsed;
+    return live.media.duration_secs > 0
+      ? Math.min(live.media.duration_secs, position)
+      : position;
+  });
+  let liveProgress = $derived(
+    live && live.media.duration_secs > 0
+      ? Math.min(100, (livePosition / live.media.duration_secs) * 100)
+      : 0
+  );
+
+  function formatDuration(seconds: number): string {
+    const total = Math.max(0, Math.floor(seconds));
+    const minutes = Math.floor(total / 60);
+    const rest = total % 60;
+    return `${minutes}:${rest.toString().padStart(2, "0")}`;
+  }
+
+  async function command(action: string, options?: { percent?: number }) {
+    error = "";
+    try {
+      await notchCommand(action, options);
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  function previewVolume(event: Event) {
+    const percent = Number((event.currentTarget as HTMLInputElement).value);
+    remoteStatus.update((current) =>
+      current
+        ? { ...current, volume: { ...current.volume, percent, muted: false } }
+        : current
+    );
+  }
+
+  async function commitVolume(event: Event) {
+    const percent = Number((event.currentTarget as HTMLInputElement).value);
+    await command("set_volume", { percent });
+  }
 
   async function load() {
     try {
@@ -161,6 +216,101 @@
     <span class="metric-value">{loading ? "…" : "local"}</span>
     <span class="metric-label">data</span>
   </button>
+</section>
+
+<section class="card live-card" class:offline={liveStale}>
+  <div class="card-head">
+    <div>
+      <div class="eyebrow">LIVE FROM DESKTOP</div>
+      <div class="card-title">{live ? live.device_name : "Desktop offline"}</div>
+    </div>
+    <span class="badge" class:green={live && !liveStale}>
+      {live ? (liveStale ? "stale" : "live") : "not connected"}
+    </span>
+  </div>
+
+  {#if live}
+    {#if live.media.has_media}
+      <div class="track">
+        <div class="track-title">{live.media.title || "Unknown track"}</div>
+        <div class="track-meta">
+          {live.media.artist || live.media.source_app || "Media"}
+        </div>
+      </div>
+      <div class="progress"><span style={`width: ${liveProgress}%`}></span></div>
+      <div class="progress-meta">
+        <span>{formatDuration(livePosition)}</span>
+        <span>{formatDuration(live.media.duration_secs)}</span>
+      </div>
+      <div class="controls">
+        <button
+          class="control"
+          type="button"
+          aria-label="Previous track"
+          onclick={() => command("prev")}
+          disabled={liveStale}
+        >
+          <Icon name="prev" size={20} />
+        </button>
+        <button
+          class="control primary"
+          type="button"
+          aria-label={live.media.playing ? "Pause desktop media" : "Play desktop media"}
+          onclick={() => command("play_pause")}
+          disabled={liveStale}
+        >
+          <Icon name={live.media.playing ? "pause" : "play"} size={22} />
+        </button>
+        <button
+          class="control"
+          type="button"
+          aria-label="Next track"
+          onclick={() => command("next")}
+          disabled={liveStale}
+        >
+          <Icon name="next" size={20} />
+        </button>
+      </div>
+    {:else}
+      <p class="live-empty">Nothing playing on the desktop.</p>
+    {/if}
+
+    <div class="volume">
+      <button
+        class="control small"
+        type="button"
+        aria-label={live.volume.muted ? "Unmute desktop" : "Mute desktop"}
+        onclick={() => command("toggle_mute")}
+        disabled={liveStale}
+      >
+        <Icon name={live.volume.muted ? "volume_off" : "volume"} size={18} />
+      </button>
+      <input
+        class="volume-range"
+        type="range"
+        min="0"
+        max="100"
+        value={live.volume.percent}
+        oninput={previewVolume}
+        onchange={commitVolume}
+        disabled={liveStale}
+        aria-label="Desktop volume"
+      />
+      <span class="volume-value">
+        {live.volume.muted ? "muted" : `${live.volume.percent}%`}
+      </span>
+    </div>
+
+    {#if liveStale}
+      <p class="live-hint">
+        Last update {formatRelative(live.updated_at)}. Commands may fail until the desktop is back.
+      </p>
+    {/if}
+  {:else}
+    <p class="live-hint">
+      Open KuroBar on your desktop. Status appears here when both devices share a relay.
+    </p>
+  {/if}
 </section>
 
 <section class="card">
@@ -412,5 +562,122 @@
     padding: 0 12px;
     font-size: 11px;
     flex: none;
+  }
+
+  .live-card {
+    margin-bottom: 10px;
+  }
+
+  .track {
+    margin-top: 13px;
+  }
+
+  .track-title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .track-meta {
+    color: var(--muted);
+    font-size: 11px;
+    margin-top: 2px;
+  }
+
+  .progress {
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    margin-top: 12px;
+    overflow: hidden;
+  }
+
+  .progress span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #8c7cff, #31c8ff);
+    transition: width 0.25s linear;
+  }
+
+  .progress-meta {
+    display: flex;
+    justify-content: space-between;
+    color: var(--muted);
+    font-size: 10px;
+    margin-top: 5px;
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin-top: 10px;
+  }
+
+  .control {
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-strong);
+    color: var(--soft);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+
+  .control.primary {
+    width: 54px;
+    height: 54px;
+    background: linear-gradient(180deg, #9a8cff, #6d5dfc);
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 8px 24px rgba(109, 93, 252, 0.35);
+  }
+
+  .control.small {
+    width: 36px;
+    height: 36px;
+  }
+
+  .control:disabled {
+    opacity: 0.45;
+  }
+
+  .volume {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+  }
+
+  .volume-range {
+    flex: 1;
+    accent-color: #8c7cff;
+  }
+
+  .volume-value {
+    color: var(--muted);
+    font-size: 11px;
+    min-width: 40px;
+    text-align: right;
+  }
+
+  .live-empty {
+    margin: 12px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .live-hint {
+    margin: 10px 0 0;
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.5;
   }
 </style>

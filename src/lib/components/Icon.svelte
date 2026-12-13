@@ -1,6 +1,20 @@
 <script lang="ts">
   interface Props {
-    name: "home" | "notes" | "bell" | "settings" | "plus" | "trash" | "clock" | "check";
+    name:
+      | "home"
+      | "notes"
+      | "bell"
+      | "settings"
+      | "plus"
+      | "trash"
+      | "clock"
+      | "check"
+      | "play"
+      | "pause"
+      | "prev"
+      | "next"
+      | "volume"
+      | "volume_off";
     size?: number;
   }
 
@@ -41,5 +55,19 @@
     <path d="M12 7v5l3 2" />
   {:else if name === "check"}
     <path d="m5 12 5 5 9-10" />
+  {:else if name === "play"}
+    <path d="M9 5.5v13l10-6.5z" />
+  {:else if name === "pause"}
+    <path d="M9 5v14M15 5v14" />
+  {:else if name === "prev"}
+    <path d="M6 5v14M18 6l-9 6 9 6z" />
+  {:else if name === "next"}
+    <path d="M18 5v14M6 6l9 6-9 6z" />
+  {:else if name === "volume"}
+    <path d="M4 9.5h4l5-4v13l-5-4H4z" />
+    <path d="M16.5 9a4 4 0 0 1 0 6" />
+  {:else if name === "volume_off"}
+    <path d="M4 9.5h4l5-4v13l-5-4H4z" />
+    <path d="M17 9.5 21 14M21 9.5 17 14" />
   {/if}
 </svg>

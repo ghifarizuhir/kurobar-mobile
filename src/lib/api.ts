@@ -5,6 +5,7 @@ import type {
   NoteItem,
   ParsedReminder,
   ReminderItem,
+  RemoteStatus,
   SyncReport,
   SyncStatus,
 } from "./types";
@@ -71,4 +72,19 @@ export async function syncRevokeDevice(deviceId: string): Promise<void> {
 
 export async function syncUnpair(): Promise<void> {
   await invoke("sync_unpair");
+}
+
+export async function notchStatus(): Promise<RemoteStatus | null> {
+  return invoke<RemoteStatus | null>("notch_status");
+}
+
+export async function notchCommand(
+  action: string,
+  options: { percent?: number; positionSecs?: number } = {}
+): Promise<void> {
+  await invoke("notch_command", {
+    action,
+    percent: options.percent ?? null,
+    positionSecs: options.positionSecs ?? null,
+  });
 }

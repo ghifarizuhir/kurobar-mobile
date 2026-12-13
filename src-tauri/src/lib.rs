@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 use tauri::Manager;
 
 mod api;
+mod remote;
 mod sync;
 
 pub struct StorageState {
@@ -25,6 +26,8 @@ pub fn run() {
             });
             app.manage(sync::SyncState::new(dir));
             sync::spawn_sync_loop(app.handle().clone());
+            app.manage(remote::RemoteState::new());
+            remote::spawn_remote_loop(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -44,6 +47,8 @@ pub fn run() {
             sync::sync_devices,
             sync::sync_revoke_device,
             sync::sync_unpair,
+            remote::notch_status,
+            remote::notch_command,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

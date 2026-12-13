@@ -8,7 +8,7 @@
 use crate::StorageState;
 use kurobar_client::client::RelayClient;
 use kurobar_client::config::{DeviceView, JoinStart, SyncConfig, SyncReport, SyncStatus};
-use kurobar_client::engine::{SyncEngine, CURSOR_KEY};
+use kurobar_client::engine::{CURSOR_KEY, SyncEngine};
 use kurobar_client::pairing::{JoinOutcome, JoinSession};
 use kurobar_store::{
     ensure_device_id, get_state, list_pending_outbox_db, now_unix, reset_device_id, set_state,
@@ -33,6 +33,10 @@ impl SyncState {
             sync_lock: tokio::sync::Mutex::new(()),
             join_pairing: Mutex::new(None),
         }
+    }
+
+    pub fn config_dir(&self) -> &std::path::Path {
+        &self.config_dir
     }
 
     fn status(&self) -> SyncStatus {
@@ -188,26 +192,20 @@ pub async fn sync_pair_join(app: AppHandle, uri: String) -> Result<JoinStart, St
         let conn = db.lock().map_err(|e| e.to_string())?;
         ensure_device_id(&conn)?
     };
-    let (session, start) = match JoinSession::start(
-        &uri,
-        device_id.clone(),
-        &device_name(),
-        &platform(),
-    )
-    .await
-    {
-        Ok(value) => value,
-        // A revoked or already-registered device id cannot join again. Rotate
-        // the local identity once and retry with the same pairing token.
-        Err(error) if error.contains("device already exists") => {
-            let fresh = {
-                let conn = db.lock().map_err(|e| e.to_string())?;
-                reset_device_id(&conn)?
-            };
-            JoinSession::start(&uri, fresh, &device_name(), &platform()).await?
-        }
-        Err(error) => return Err(error),
-    };
+    let (session, start) =
+        match JoinSession::start(&uri, device_id.clone(), &device_name(), &platform()).await {
+            Ok(value) => value,
+            // A revoked or already-registered device id cannot join again. Rotate
+            // the local identity once and retry with the same pairing token.
+            Err(error) if error.contains("device already exists") => {
+                let fresh = {
+                    let conn = db.lock().map_err(|e| e.to_string())?;
+                    reset_device_id(&conn)?
+                };
+                JoinSession::start(&uri, fresh, &device_name(), &platform()).await?
+            }
+            Err(error) => return Err(error),
+        };
     let pairing_id = session.pairing_id.clone();
     *state.join_pairing.lock().map_err(|e| e.to_string())? = Some(pairing_id.clone());
     state.update_status(|status| status.error = None);

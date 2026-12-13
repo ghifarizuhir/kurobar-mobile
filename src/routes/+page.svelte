@@ -5,6 +5,7 @@
   import RemindersPage from "../lib/pages/RemindersPage.svelte";
   import SettingsPage from "../lib/pages/SettingsPage.svelte";
   import { startSyncBridge, syncStatus } from "../lib/sync";
+  import { startRemoteBridge } from "../lib/remote";
 
   type Tab = "home" | "notes" | "reminders" | "settings";
 
@@ -19,6 +20,7 @@
 
   $effect(() => {
     void startSyncBridge();
+    void startRemoteBridge();
   });
 </script>
 
