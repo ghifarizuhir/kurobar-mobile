@@ -1,0 +1,7 @@
+== build ==
+== start relay ==
+== create CLI pairing keys ==
+== desktop SyncEngine two-way ==
+PASS: desktop sync engine two-way
+PASS: iteration 3 desktop e2e
+artifacts: /tmp/opencode/kurobar-iter3

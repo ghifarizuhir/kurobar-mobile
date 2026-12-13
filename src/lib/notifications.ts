@@ -1,0 +1,78 @@
+import {
+  isPermissionGranted,
+  requestPermission,
+  sendNotification,
+  cancelAll,
+  Schedule,
+} from "@tauri-apps/plugin-notification";
+import type { ReminderItem } from "./types";
+
+const MAX_ID = 2_147_483_647;
+
+export type NotificationPermission = "granted" | "denied" | "prompt";
+
+export async function permissionState(): Promise<NotificationPermission> {
+  try {
+    const granted = await isPermissionGranted();
+    if (granted) return "granted";
+    return "prompt";
+  } catch {
+    return "denied";
+  }
+}
+
+export async function ensureNotificationPermission(): Promise<boolean> {
+  try {
+    if (await isPermissionGranted()) return true;
+    const result = await requestPermission();
+    return result === "granted";
+  } catch {
+    return false;
+  }
+}
+
+function notificationId(id: number): number {
+  return ((id % MAX_ID) + MAX_ID) % MAX_ID;
+}
+
+/**
+ * Cancel this app's scheduled notifications and schedule every future active
+ * reminder. Due-in-the-past reminders are left to the in-app list; Android
+ * exact alarms are best-effort.
+ */
+export async function resyncReminders(reminders: ReminderItem[]): Promise<number> {
+  if (!(await isPermissionGranted())) return 0;
+  await cancelAll();
+  const now = Date.now();
+  let scheduled = 0;
+  for (const reminder of reminders) {
+    if (reminder.status !== "active") continue;
+    const at = new Date(reminder.due_at * 1000);
+    if (at.getTime() <= now + 1000) continue;
+    try {
+      sendNotification({
+        id: notificationId(reminder.id),
+        title: "KuroBar reminder",
+        body: reminder.title,
+        schedule: Schedule.at(at, false, true),
+      });
+      scheduled += 1;
+    } catch {
+      // A single failed schedule must not break the reminder list.
+    }
+  }
+  return scheduled;
+}
+
+export async function scheduleTestNotification(seconds = 10): Promise<void> {
+  if (!(await ensureNotificationPermission())) {
+    throw new Error("Notification permission was not granted.");
+  }
+  const at = new Date(Date.now() + seconds * 1000);
+  sendNotification({
+    id: 424242,
+    title: "KuroBar test",
+    body: `Local notification fired after ${seconds} seconds.`,
+    schedule: Schedule.at(at, false, true),
+  });
+}
