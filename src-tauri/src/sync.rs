@@ -22,16 +22,17 @@ use tauri::{AppHandle, Emitter, Manager};
 pub struct SyncState {
     config_dir: PathBuf,
     status: Mutex<SyncStatus>,
-    sync_lock: tokio::sync::Mutex<()>,
     join_pairing: Mutex<Option<String>>,
 }
+
+/// Serializes foreground sync and WorkManager sync in this process.
+pub static SYNC_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 impl SyncState {
     pub fn new(config_dir: PathBuf) -> Self {
         Self {
             config_dir,
             status: Mutex::new(SyncStatus::default()),
-            sync_lock: tokio::sync::Mutex::new(()),
             join_pairing: Mutex::new(None),
         }
     }
@@ -98,6 +99,7 @@ fn refresh_status_fields(app: &AppHandle, state: &SyncState, config: &SyncConfig
         status.device_name = Some(config.device_name.clone());
         status.cursor = cursor;
         status.pending_outbox = pending;
+        status.protection = kurobar_client::config::protection_label().map(str::to_string);
     });
 }
 
@@ -139,7 +141,7 @@ pub fn spawn_sync_loop(app: AppHandle) {
             };
             refresh_status_fields(&app, &state, &config);
 
-            let _guard = state.sync_lock.lock().await;
+            let _guard = SYNC_LOCK.lock().await;
             match engine.sync_once().await {
                 Ok(report) => {
                     if report.keys_updated {
@@ -275,7 +277,7 @@ pub async fn sync_now(app: AppHandle) -> Result<SyncReport, String> {
     let db = app.state::<StorageState>().conn.clone();
     let mut engine = SyncEngine::new(config.clone(), db)?;
     let report = {
-        let _guard = state.sync_lock.lock().await;
+        let _guard = SYNC_LOCK.lock().await;
         let report = engine.sync_once().await?;
         if report.keys_updated {
             let _ = engine.config().save(&state.config_dir);

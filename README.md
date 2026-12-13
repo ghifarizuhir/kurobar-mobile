@@ -18,13 +18,18 @@ iterations.
 - Local notification scheduling, rescheduled after remote changes.
 - Pairing by pasting the desktop pairing link, with a 6-digit SAS check.
 - Foreground sync loop (3s) while the app process is alive.
-- Settings: sync status, device list, revoke, sync now, unpair.
+- WorkManager background sync (15 min periodic, plus a pass shortly after
+  leaving the app) with retry/backoff and a low-priority notification.
+- `sync.json` is sealed with an Android Keystore AES-256-GCM key.
+- Settings: sync status, key storage, background sync, device list, revoke,
+  sync now, unpair, and recovery guidance.
 - Home "Live from Desktop" card: now playing, progress, play/pause, prev/next,
   volume and mute, with a stale/offline state.
 - Bottom navigation; mobile-first layout; dark KuroBar visual language.
 
-What is not here yet: QR camera scanning, background sync/WorkManager,
-artwork/seek controls, and Android 13+ runtime permission coverage.
+What is not here yet: QR camera scanning, artwork/seek controls, a foreground
+service for real-time background sync, and background scheduling of reminders
+that arrive while the app is closed.
 
 ## Toolchain
 
@@ -124,9 +129,10 @@ cargo test --manifest-path ../kurobar-sync/Cargo.toml --workspace
    phone**.
 3. Compare the 6-digit SAS on both screens, then tap **Approve device** on the
    desktop.
-4. The phone saves `sync.json` in app data and starts a 3-second sync loop while
-   the process is alive. Pulled notes/reminders refresh the pages and reschedule
-   notifications.
+4. The phone saves a Keystore-sealed `sync.json` in app data and starts a
+   3-second sync loop while the process is alive. A WorkManager worker syncs in
+   the background (15 min floor, or ~60s after leaving the app). Pulled
+   notes/reminders refresh the pages and reschedule notifications.
 
 The device list in mobile Settings lists every space device; **Revoke** removes
 one and rotates the space key to a new epoch, **Unpair** deletes the local config,
@@ -173,6 +179,10 @@ UIAutomator does not expose WebView text reliably; use CDP for UI checks.
 - Cleartext traffic is enabled only in the debug build by the Tauri template.
 - Sync payloads are sealed with XChaCha20-Poly1305; the relay stores ciphertext
   and op metadata only.
-- `sync.json` holds device + space keys in app-private storage. OS keystore
-  wrapping and key rotation are iteration 7.
+- `sync.json` holds device + space keys sealed by Android Keystore
+  (AES-256-GCM, alias `kurobar-sync-config-v1`); the key never leaves the
+  keystore.
+- A revoked device is refused by the relay; Settings explains that only a fresh
+  pairing link restores sync. Unpairing keeps local data but rotates the device
+  identity.
 - The notification permission is optional; the app remains usable without it.

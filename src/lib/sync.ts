@@ -15,6 +15,7 @@ export const syncStatus = writable<SyncStatus>({
   pending_outbox: 0,
   last_sync_at: null,
   error: null,
+  protection: null,
 });
 
 /**

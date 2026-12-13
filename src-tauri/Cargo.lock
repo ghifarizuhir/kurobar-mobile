@@ -2094,6 +2094,7 @@ dependencies = [
 name = "kurobar-mobile"
 version = "0.1.0"
 dependencies = [
+ "jni",
  "kurobar-client",
  "kurobar-store",
  "rusqlite",

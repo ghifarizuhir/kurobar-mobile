@@ -4,7 +4,11 @@ use std::sync::{Arc, Mutex};
 use tauri::Manager;
 
 mod api;
+#[cfg(target_os = "android")]
+mod bridge;
 mod remote;
+#[cfg(target_os = "android")]
+mod secure;
 mod sync;
 
 pub struct StorageState {

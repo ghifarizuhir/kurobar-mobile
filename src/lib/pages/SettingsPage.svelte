@@ -31,6 +31,7 @@
   let joinStart = $state<JoinStart | null>(null);
   let devices = $state<DeviceView[]>([]);
   let devicesError = $state("");
+  let confirmUnpair = $state(false);
 
   let sas = $derived(
     joinStart ? joinStart.sas.replace(/^(\d{3})(\d{3})$/, "$1 $2") : ""
@@ -38,6 +39,23 @@
   let relayHost = $derived(
     $syncStatus.relay_url?.replace(/^https?:\/\//, "") ?? "relay"
   );
+  let revoked = $derived(
+    ($syncStatus.error ?? "").toLowerCase().includes("revoked")
+  );
+  let protection = $derived(protectionLabel($syncStatus.protection));
+
+  function protectionLabel(value: string | null | undefined): string {
+    switch (value) {
+      case "android-keystore":
+        return "Android Keystore";
+      case "os-keyring":
+        return "OS keyring";
+      case "device-key-file":
+        return "Device key file";
+      default:
+        return "Plaintext file";
+    }
+  }
 
   async function load() {
     permission = await permissionState();
@@ -158,17 +176,15 @@
   }
 
   async function unpair() {
-    if (!window.confirm("Unpair this phone? Local notes and reminders stay on the device.")) {
-      return;
-    }
     busy = true;
     error = "";
     try {
       await syncUnpair();
       joinStart = null;
       devices = [];
+      confirmUnpair = false;
       await refreshSyncStatus();
-      message = "Unpaired. Local data is still here.";
+      message = "Unpaired. Local notes and reminders are still here. Pair again with a fresh link.";
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
     } finally {
@@ -204,6 +220,22 @@
 {/if}
 {#if $syncStatus.error}
   <div class="error">Sync: {$syncStatus.error}</div>
+{/if}
+
+{#if $syncStatus.paired && revoked}
+  <section class="card section revoked-card">
+    <div class="section-title">This phone was revoked</div>
+    <p class="section-hint">
+      The desktop removed this device, so new space keys no longer reach it.
+      Local notes and reminders stay. Reset pairing here, then pair again with a
+      fresh link from the desktop.
+    </p>
+    <div class="actions">
+      <button class="btn btn-primary" type="button" onclick={() => (confirmUnpair = true)} disabled={busy}>
+        Reset pairing
+      </button>
+    </div>
+  </section>
 {/if}
 
 <section class="card section">
@@ -261,6 +293,14 @@
         <span>Relay</span>
         <code>{relayHost}</code>
       </div>
+      <div class="kv">
+        <span>Key storage</span>
+        <span>{protection}</span>
+      </div>
+      <div class="kv">
+        <span>Background sync</span>
+        <span>every 15 min</span>
+      </div>
     </div>
 
     <div class="actions">
@@ -270,10 +310,29 @@
       <button class="btn" type="button" onclick={loadDevices} disabled={busy}>
         Refresh devices
       </button>
-      <button class="btn btn-ghost danger" type="button" onclick={unpair} disabled={busy}>
+      <button class="btn btn-ghost danger" type="button" onclick={() => (confirmUnpair = true)} disabled={busy}>
         Unpair
       </button>
     </div>
+
+    {#if confirmUnpair}
+      <div class="recovery-warning">
+        <div class="warning-title">Unpair this phone?</div>
+        <p class="warning-body">
+          Local notes and reminders stay, but sync stops immediately. The cursor
+          resets and this phone's device identity rotates. To sync again, create
+          a new pairing link on the desktop.
+        </p>
+        <div class="actions">
+          <button class="btn btn-ghost danger" type="button" onclick={unpair} disabled={busy}>
+            Unpair anyway
+          </button>
+          <button class="btn" type="button" onclick={() => (confirmUnpair = false)} disabled={busy}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    {/if}
 
     {#if devicesError}
       <p class="saved error-text">Devices: {devicesError}</p>
@@ -347,6 +406,29 @@
 <section class="card section">
   <div class="section-head">
     <div>
+      <div class="section-title">Recovery</div>
+      <div class="section-hint">What happens when sync breaks or this phone is lost.</div>
+    </div>
+  </div>
+  <div class="recovery-list">
+    <div class="recovery-item">
+      <strong class="recovery-title">Revoked phone</strong>
+      <span class="recovery-text">New keys stop reaching this device. Only a fresh pairing link from the desktop restores sync.</span>
+    </div>
+    <div class="recovery-item">
+      <strong class="recovery-title">Unpair</strong>
+      <span class="recovery-text">Local notes and reminders stay; the sync cursor resets and the device identity rotates.</span>
+    </div>
+    <div class="recovery-item">
+      <strong class="recovery-title">Lost device</strong>
+      <span class="recovery-text">Revoke it on the desktop. The space key rotates so the old phone cannot read new data.</span>
+    </div>
+  </div>
+</section>
+
+<section class="card section">
+  <div class="section-head">
+    <div>
       <div class="section-title">Notifications</div>
       <div class="section-hint">Reminders can alert you while the app is closed.</div>
     </div>
@@ -392,7 +474,7 @@
   <div class="section-head">
     <div>
       <div class="section-title">About</div>
-      <div class="section-hint">KuroBar Mobile · iteration 5</div>
+      <div class="section-hint">KuroBar Mobile · iteration 7b</div>
     </div>
     <span class="badge">v0.1</span>
   </div>
@@ -436,6 +518,57 @@
   .saved {
     margin: 10px 0 0;
     color: var(--green);
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  .revoked-card {
+    border-color: rgba(255, 176, 74, 0.38);
+    background: rgba(255, 176, 74, 0.07);
+  }
+
+  .recovery-warning {
+    margin-top: 12px;
+    border: 1px solid rgba(255, 90, 100, 0.35);
+    background: rgba(255, 90, 100, 0.07);
+    border-radius: 13px;
+    padding: 12px;
+  }
+
+  .warning-title {
+    font-size: 12px;
+    font-weight: 800;
+  }
+
+  .warning-body {
+    margin: 6px 0 0;
+    color: var(--soft);
+    font-size: 11px;
+    line-height: 1.55;
+  }
+
+  .recovery-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+  }
+
+  .recovery-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border-left: 2px solid var(--line);
+    padding-left: 10px;
+    margin-bottom: 10px;
+  }
+
+  .recovery-title {
+    font-size: 11px;
+  }
+
+  .recovery-text {
+    color: var(--muted);
     font-size: 11px;
     line-height: 1.5;
   }
