@@ -178,7 +178,7 @@
     gap: 4px;
     padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--line);
-    background: rgba(8, 9, 13, 0.88);
+    background: rgba(8, 9, 13, 0.96);
     backdrop-filter: blur(18px);
   }
 

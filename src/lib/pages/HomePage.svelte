@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from "../components/Icon.svelte";
-  import type { NoteItem, ReminderItem } from "../types";
+  import type { NoteItem, ParsedReminder, ReminderItem } from "../types";
   import { addNote, addReminder, listNotes, listReminders, notchCommand, previewReminder } from "../api";
   import { firstLine, formatClock, formatRelative } from "../format";
   import { resyncReminders } from "../notifications";
@@ -24,6 +24,13 @@
   let liveError = $state("");
   let saved = $state("");
   let loading = $state(true);
+  let verdict = $state<"idle" | "checking" | "reminder" | "note">("idle");
+  let preview = $state<ParsedReminder | null>(null);
+  let previewRequest = 0;
+  let liveOpen = $state(false);
+  let syncLabel = $derived(
+    $syncStatus.paired ? ($syncStatus.connected ? "synced" : "paired") : "local"
+  );
 
   let loadFriendly = $derived(loadError ? humanizeError(loadError, "notes") : null);
   let captureFriendly = $derived(
@@ -114,6 +121,43 @@
     if ($dataVersion >= 0) void load();
   });
 
+  // Classify while typing so the button never commits to something the user
+  // cannot see. The request id drops out-of-order previews.
+  $effect(() => {
+    const value = input.trim();
+    const request = ++previewRequest;
+    preview = null;
+    if (!value) {
+      verdict = "idle";
+      return;
+    }
+    // A new line invalidates the previous save confirmation.
+    saved = "";
+    verdict = "checking";
+    const timer = setTimeout(async () => {
+      try {
+        const parsed = await previewReminder(value);
+        if (request !== previewRequest) return;
+        preview = parsed;
+        verdict = "reminder";
+      } catch (err) {
+        if (request !== previewRequest) return;
+        const message = err instanceof Error ? err.message : String(err);
+        if (isParserMessage(message)) {
+          verdict = "note";
+          return;
+        }
+        verdict = "idle";
+        captureError = message;
+      }
+    }, 220);
+    return () => clearTimeout(timer);
+  });
+
+  let submitLabel = $derived(
+    verdict === "reminder" ? "Add reminder" : verdict === "note" ? "Add note" : "Add"
+  );
+
   function isParserMessage(message: string): boolean {
     return (
       message.startsWith("Format:") ||
@@ -200,7 +244,9 @@
     <span class="capture-mark"><Icon name="plus" size={15} /></span>
     <div>
       <div class="capture-title">One line in.</div>
-      <div class="capture-hint">“20m laundry” or anything else becomes a note.</div>
+      <div class="capture-hint">
+        “20m laundry” becomes a reminder. Anything else becomes a note.
+      </div>
     </div>
   </div>
   <div class="row">
@@ -212,13 +258,37 @@
       aria-label="Quick capture"
     />
     <button class="btn btn-primary" type="submit" disabled={busy || !input.trim()}>
-      {busy ? "…" : "Add"}
+      {busy ? "…" : submitLabel}
     </button>
   </div>
   {#if input.trim()}
-    <button class="text-action" type="button" onclick={quickAddNote} disabled={busy}>
-      Save as a note instead
-    </button>
+    <div class="verdict" aria-live="polite">
+      <div class="verdict-row">
+        {#if verdict === "checking"}
+          <span class="verdict-text">
+            <Icon name="clock" size={13} /> Checking for a time…
+          </span>
+        {:else if verdict === "reminder" && preview}
+          <span class="verdict-text reminder">
+            <Icon name="clock" size={13} /> Reminder · {preview.formatted_due}
+          </span>
+          <button class="text-action" type="button" onclick={quickAddNote} disabled={busy}>
+            Save as note instead
+          </button>
+        {:else if verdict === "note"}
+          <span class="verdict-text">
+            <Icon name="notes" size={13} /> No time found — this will be a note.
+          </span>
+        {:else}
+          <span class="verdict-text">Couldn’t check this one.</span>
+        {/if}
+      </div>
+      {#if verdict === "note"}
+        <p class="verdict-hint">
+          Add a time like “20m” or “14:30” to make it a reminder.
+        </p>
+      {/if}
+    </div>
   {/if}
   {#if saved}<p class="saved">{saved}</p>{/if}
   {#if captureFriendly}
@@ -240,10 +310,39 @@
     <span class="metric-label">reminders</span>
   </button>
   <button class="metric card" type="button" onclick={() => onNavigate("settings")}>
-    <span class="metric-value">{loading ? "…" : "local"}</span>
-    <span class="metric-label">data</span>
+    <span class="metric-value">{loading ? "…" : syncLabel}</span>
+    <span class="metric-label">sync</span>
   </button>
 </section>
+
+{#if nextReminder}
+  <section class="card next-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">NEXT REMINDER</div>
+        <div class="card-title">Don’t miss it</div>
+      </div>
+      <span class="badge" class:amber={nextReminder.status === "due"}>
+        {nextReminder.status === "due" ? "due" : "scheduled"}
+      </span>
+    </div>
+    <button class="next-reminder" type="button" onclick={() => onNavigate("reminders")}>
+      <span class="clock"><Icon name="clock" size={18} /></span>
+      <span class="next-copy">
+        <span class="next-title">{nextReminder.title}</span>
+        <span class="next-meta">
+          {formatClock(nextReminder.due_at)} · {formatRelative(nextReminder.due_at)}
+        </span>
+      </span>
+      <span class="next-chevron" aria-hidden="true">›</span>
+    </button>
+  </section>
+{:else}
+  <section class="card next-empty">
+    <span class="badge">clear</span>
+    <p>No active reminders. Add one above.</p>
+  </section>
+{/if}
 
 <section class="card live-card" class:offline={liveStale}>
   <div class="card-head">
@@ -258,75 +357,87 @@
 
   {#if live}
     {#if live.media.has_media}
-      <div class="track">
-        <div class="track-title">{live.media.title || "Unknown track"}</div>
-        <div class="track-meta">
-          {live.media.artist || live.media.source_app || "Media"}
+      <div class="live-row">
+        <div class="live-row-copy">
+          <div class="track-title">{live.media.title || "Unknown track"}</div>
+          <div class="track-meta">
+            {live.media.artist || live.media.source_app || "Media"}
+          </div>
         </div>
-      </div>
-      <div class="progress"><span style={`width: ${liveProgress}%`}></span></div>
-      <div class="progress-meta">
-        <span>{formatDuration(livePosition)}</span>
-        <span>{formatDuration(live.media.duration_secs)}</span>
-      </div>
-      <div class="controls">
         <button
-          class="control"
-          type="button"
-          aria-label="Previous track"
-          onclick={() => command("prev")}
-          disabled={liveStale}
-        >
-          <Icon name="prev" size={20} />
-        </button>
-        <button
-          class="control primary"
+          class="control primary compact"
           type="button"
           aria-label={live.media.playing ? "Pause desktop media" : "Play desktop media"}
           onclick={() => command("play_pause")}
           disabled={liveStale}
         >
-          <Icon name={live.media.playing ? "pause" : "play"} size={22} />
-        </button>
-        <button
-          class="control"
-          type="button"
-          aria-label="Next track"
-          onclick={() => command("next")}
-          disabled={liveStale}
-        >
-          <Icon name="next" size={20} />
+          <Icon name={live.media.playing ? "pause" : "play"} size={20} />
         </button>
       </div>
+      <button
+        class="text-action live-toggle"
+        type="button"
+        aria-expanded={liveOpen}
+        onclick={() => (liveOpen = !liveOpen)}
+      >
+        {liveOpen ? "Hide desktop controls" : "More desktop controls"}
+      </button>
+      {#if liveOpen}
+        <div class="progress"><span style={`width: ${liveProgress}%`}></span></div>
+        <div class="progress-meta">
+          <span>{formatDuration(livePosition)}</span>
+          <span>{formatDuration(live.media.duration_secs)}</span>
+        </div>
+        <div class="controls">
+          <button
+            class="control"
+            type="button"
+            aria-label="Previous track"
+            onclick={() => command("prev")}
+            disabled={liveStale}
+          >
+            <Icon name="prev" size={20} />
+          </button>
+          <button
+            class="control"
+            type="button"
+            aria-label="Next track"
+            onclick={() => command("next")}
+            disabled={liveStale}
+          >
+            <Icon name="next" size={20} />
+          </button>
+        </div>
+
+        <div class="volume">
+          <button
+            class="control small"
+            type="button"
+            aria-label={live.volume.muted ? "Unmute desktop" : "Mute desktop"}
+            onclick={() => command("toggle_mute")}
+            disabled={liveStale}
+          >
+            <Icon name={live.volume.muted ? "volume_off" : "volume"} size={18} />
+          </button>
+          <input
+            class="volume-range"
+            type="range"
+            min="0"
+            max="100"
+            value={live.volume.percent}
+            oninput={previewVolume}
+            onchange={commitVolume}
+            disabled={liveStale}
+            aria-label="Desktop volume"
+          />
+          <span class="volume-value">
+            {live.volume.muted ? "muted" : `${live.volume.percent}%`}
+          </span>
+        </div>
+      {/if}
     {:else}
       <p class="live-empty">Nothing playing on the desktop.</p>
     {/if}
-
-    <div class="volume">
-      <button
-        class="control small"
-        type="button"
-        aria-label={live.volume.muted ? "Unmute desktop" : "Mute desktop"}
-        onclick={() => command("toggle_mute")}
-        disabled={liveStale}
-      >
-        <Icon name={live.volume.muted ? "volume_off" : "volume"} size={18} />
-      </button>
-      <input
-        class="volume-range"
-        type="range"
-        min="0"
-        max="100"
-        value={live.volume.percent}
-        oninput={previewVolume}
-        onchange={commitVolume}
-        disabled={liveStale}
-        aria-label="Desktop volume"
-      />
-      <span class="volume-value">
-        {live.volume.muted ? "muted" : `${live.volume.percent}%`}
-      </span>
-    </div>
 
     {#if liveStale}
       <p class="live-hint">
@@ -353,31 +464,6 @@
 <section class="card">
   <div class="card-head">
     <div>
-      <div class="eyebrow">NEXT REMINDER</div>
-      <div class="card-title">Don’t miss it</div>
-    </div>
-    <span class="badge" class:amber={nextReminder?.status === "due"}>
-      {nextReminder ? (nextReminder.status === "due" ? "due" : "scheduled") : "clear"}
-    </span>
-  </div>
-  {#if nextReminder}
-    <div class="next-reminder">
-      <span class="clock"><Icon name="clock" size={18} /></span>
-      <div class="next-copy">
-        <div class="next-title">{nextReminder.title}</div>
-        <div class="next-meta">
-          {formatClock(nextReminder.due_at)} · {formatRelative(nextReminder.due_at)}
-        </div>
-      </div>
-    </div>
-  {:else}
-    <div class="empty">No active reminders. Add one above.</div>
-  {/if}
-</section>
-
-<section class="card">
-  <div class="card-head">
-    <div>
       <div class="eyebrow">RECENT NOTES</div>
       <div class="card-title">Captured</div>
     </div>
@@ -391,8 +477,10 @@
     <ul class="note-list">
       {#each recentNotes as note (note.id)}
         <li>
-          <span>{firstLine(note.content)}</span>
-          <time>{formatRelative(note.updated_at)}</time>
+          <button class="note-link" type="button" onclick={() => onNavigate("notes")}>
+            <span>{firstLine(note.content)}</span>
+            <time>{formatRelative(note.updated_at)}</time>
+          </button>
         </li>
       {/each}
     </ul>
@@ -459,6 +547,43 @@
     font-size: 0.8125rem;
     line-height: 1.45;
     margin-top: 2px;
+  }
+
+  .verdict {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .verdict-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .verdict-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .verdict-text.reminder {
+    color: #cfc8ff;
+  }
+
+  .verdict-hint {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    line-height: 1.45;
   }
 
   .text-action {
@@ -528,10 +653,36 @@
     display: flex;
     align-items: center;
     gap: 11px;
+    width: 100%;
     padding: 11px;
     border-radius: 13px;
     background: rgba(0, 0, 0, 0.18);
     border: 1px solid var(--line);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .next-chevron {
+    color: var(--muted);
+    font-size: 1.25rem;
+    line-height: 1;
+    flex: none;
+  }
+
+  .next-empty {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 16px;
+  }
+
+  .next-empty p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    line-height: 1.45;
   }
 
   .clock {
@@ -563,6 +714,7 @@
   }
 
   .next-meta {
+    display: block;
     color: var(--muted);
     font-size: 0.8125rem;
     margin-top: 2px;
@@ -581,24 +733,37 @@
   }
 
   .note-list li {
-    display: flex;
-    justify-content: space-between;
-    gap: 10px;
-    font-size: 0.8125rem;
-    padding: 9px 11px;
     border-radius: 11px;
     background: rgba(0, 0, 0, 0.16);
     border: 1px solid var(--line);
   }
 
-  .note-list li > span {
+  .note-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 9px 11px;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.8125rem;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .note-link > span {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .note-list time {
+  .note-link time {
     color: var(--muted);
     font-size: 0.75rem;
     white-space: nowrap;
@@ -631,6 +796,10 @@
     margin-bottom: 10px;
   }
 
+  .live-card.offline {
+    border-color: rgba(255, 207, 112, 0.22);
+  }
+
   .page-notice {
     margin-bottom: 10px;
   }
@@ -639,8 +808,20 @@
     margin-top: 11px;
   }
 
-  .track {
-    margin-top: 13px;
+  .live-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+  }
+
+  .live-row-copy {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .live-toggle {
+    margin-top: 2px;
   }
 
   .track-title {
@@ -714,6 +895,13 @@
   .control.small {
     width: 44px;
     height: 44px;
+  }
+
+  .control.compact {
+    width: 48px;
+    height: 48px;
+    flex: none;
+    box-shadow: 0 8px 24px rgba(101, 85, 230, 0.3);
   }
 
   .control:disabled {

@@ -166,6 +166,11 @@
     color: var(--muted);
   }
 
+  /* The input has its own border + halo; a third ring would double it. */
+  :global(.input:focus-visible) {
+    outline: none;
+  }
+
   :global(.row) {
     display: flex;
     gap: 8px;

@@ -10,6 +10,7 @@
     type NotificationPermission,
   } from "../notifications";
   import { dataVersion } from "../sync";
+  import { now } from "../clock";
   import { humanizeError } from "../errors";
   import Notice from "../components/Notice.svelte";
 
@@ -36,7 +37,7 @@
     };
     for (const reminder of reminders) {
       if (reminder.status === "dismissed") continue;
-      buckets[dayBucket(reminder.due_at)].push(reminder);
+      buckets[dayBucket(reminder.due_at, $now)].push(reminder);
     }
     for (const items of Object.values(buckets)) {
       items.sort((a, b) => a.due_at - b.due_at);
@@ -220,7 +221,7 @@
                 <div class="reminder-copy">
                   <div class="reminder-title">{reminder.title}</div>
                   <div class="reminder-meta">
-                    {formatClock(reminder.due_at)} · {formatRelative(reminder.due_at)}
+                    {formatClock(reminder.due_at)} · {formatRelative(reminder.due_at, $now)}
                   </div>
                 </div>
               </div>

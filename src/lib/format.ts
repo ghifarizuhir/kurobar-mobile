@@ -5,8 +5,8 @@ export function formatClock(ts: number): string {
   });
 }
 
-export function formatRelative(ts: number): string {
-  const now = Math.floor(Date.now() / 1000);
+export function formatRelative(ts: number, nowMs: number = Date.now()): string {
+  const now = Math.floor(nowMs / 1000);
   const diff = ts - now;
   if (diff >= 0) {
     if (diff < 60) return "now";
@@ -21,18 +21,19 @@ export function formatRelative(ts: number): string {
   return `${Math.floor(past / 86400)}d ago`;
 }
 
-export function dayBucket(ts: number): "overdue" | "today" | "later" {
-  const now = new Date();
-  const startToday = new Date(
+export function dayBucket(
+  ts: number,
+  nowMs: number = Date.now()
+): "overdue" | "today" | "later" {
+  const now = new Date(nowMs);
+  // Calendar arithmetic, not 86_400_000: DST days are not 24 hours.
+  const startTomorrow = new Date(
     now.getFullYear(),
     now.getMonth(),
-    now.getDate()
+    now.getDate() + 1
   ).getTime();
-  const startTomorrow = startToday + 86_400_000;
   const value = ts * 1000;
-  if (value < startToday + (now.getHours() * 3600 + now.getMinutes() * 60) * 1000) {
-    return "overdue";
-  }
+  if (value < nowMs) return "overdue";
   if (value < startTomorrow) return "today";
   return "later";
 }

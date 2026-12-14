@@ -6,6 +6,7 @@
   import { addNote, deleteNote, listNotes, updateNote } from "../api";
   import { firstLine, formatRelative } from "../format";
   import { dataVersion } from "../sync";
+  import { now } from "../clock";
   import { clearDraft, isDirty, noteDraft, writeDraft } from "../drafts";
   import { humanizeError } from "../errors";
   import Notice from "../components/Notice.svelte";
@@ -308,7 +309,7 @@
         <span class="badge">{composing ? "new note" : "editing"}</span>
         {#if restored}<span class="badge amber">draft restored</span>{/if}
       </div>
-      {#if selected}<time>{formatRelative(selected.updated_at)}</time>{/if}
+      {#if selected}<time>{formatRelative(selected.updated_at, $now)}</time>{/if}
     </div>
     <textarea
       class="note-input"
@@ -345,7 +346,7 @@
         <div class="note-copy">
           <div class="note-title">{firstLine(draftPreview.content, 48)}</div>
           <div class="note-meta">
-            Not saved yet · {formatRelative(Math.floor(draftPreview.updatedAt / 1000))}
+            Not saved yet · {formatRelative(Math.floor(draftPreview.updatedAt / 1000), $now)}
           </div>
         </div>
       </div>
@@ -380,7 +381,7 @@
           <div class="note-copy">
             <div class="note-title">{firstLine(note.content, 72)}</div>
             <div class="note-meta">
-              {formatRelative(note.updated_at)} · {note.content.length} chars
+              {formatRelative(note.updated_at, $now)}
             </div>
           </div>
           <span class="chevron">›</span>

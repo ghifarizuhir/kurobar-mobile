@@ -102,11 +102,10 @@
       <button class="primary" type="button" onclick={onPair}>
         Pair with desktop
       </button>
-      <button class="secondary" type="button" onclick={onDone}>
-        Explore first
-      </button>
     </div>
-    <p class="fine">You can pair later from Settings. Nothing is uploaded by default.</p>
+    <p class="fine">
+      Or tap Skip and pair later from Settings. Nothing is uploaded by default.
+    </p>
   </div>
 </div>
 
@@ -271,8 +270,7 @@
     flex-direction: column;
   }
 
-  .primary,
-  .secondary {
+  .primary {
     height: 46px;
     border-radius: 13px;
     font-size: 0.875rem;
@@ -287,12 +285,6 @@
     box-shadow: 0 12px 30px rgba(109, 93, 252, 0.35);
   }
 
-  .secondary {
-    border: 1px solid var(--line);
-    background: transparent;
-    color: var(--soft);
-    margin-top: 9px;
-  }
 
   .fine {
     margin: 10px 0 0;
