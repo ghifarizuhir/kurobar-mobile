@@ -6,6 +6,8 @@
   import { resyncReminders } from "../notifications";
   import { dataVersion, syncStatus } from "../sync";
   import { remoteStatus } from "../remote";
+  import { humanizeError } from "../errors";
+  import Notice from "../components/Notice.svelte";
 
   interface Props {
     onNavigate: (tab: "notes" | "reminders" | "settings") => void;
@@ -17,9 +19,17 @@
   let reminders = $state<ReminderItem[]>([]);
   let input = $state("");
   let busy = $state(false);
-  let error = $state("");
+  let loadError = $state("");
+  let captureError = $state("");
+  let liveError = $state("");
   let saved = $state("");
   let loading = $state(true);
+
+  let loadFriendly = $derived(loadError ? humanizeError(loadError, "notes") : null);
+  let captureFriendly = $derived(
+    captureError ? humanizeError(captureError, "capture") : null
+  );
+  let liveFriendly = $derived(liveError ? humanizeError(liveError, "sync") : null);
 
   let nextReminder = $derived(
     reminders
@@ -67,11 +77,11 @@
   }
 
   async function command(action: string, options?: { percent?: number }) {
-    error = "";
+    liveError = "";
     try {
       await notchCommand(action, options);
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      liveError = err instanceof Error ? err.message : String(err);
     }
   }
 
@@ -92,9 +102,9 @@
   async function load() {
     try {
       [notes, reminders] = await Promise.all([listNotes(), listReminders()]);
-      error = "";
+      loadError = "";
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      loadError = err instanceof Error ? err.message : String(err);
     } finally {
       loading = false;
     }
@@ -117,7 +127,7 @@
     const value = input.trim();
     if (!value || busy) return;
     busy = true;
-    error = "";
+    captureError = "";
     saved = "";
     try {
       let preview;
@@ -138,7 +148,7 @@
       await load();
       await resyncReminders(reminders);
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      captureError = err instanceof Error ? err.message : String(err);
     } finally {
       busy = false;
     }
@@ -148,14 +158,14 @@
     const value = input.trim();
     if (!value || busy) return;
     busy = true;
-    error = "";
+    captureError = "";
     try {
       await addNote(value);
       input = "";
       saved = "Saved as a note";
       await load();
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      captureError = err instanceof Error ? err.message : String(err);
     } finally {
       busy = false;
     }
@@ -168,11 +178,21 @@
     <h1 class="page-title">Today</h1>
     <p class="page-desc">{dateLabel} · local-first</p>
   </div>
-  <span class="badge green">on device</span>
+  <span class="badge" class:green={!loadError} class:amber={!!loadError}>
+    {loadError ? "needs a retry" : "on device"}
+  </span>
 </div>
 
-{#if error}
-  <div class="error">{error}</div>
+{#if loadFriendly}
+  <div class="page-notice">
+    <Notice
+      title={loadFriendly.title}
+      detail={loadFriendly.detail}
+      raw={loadFriendly.raw}
+      actionLabel={loadFriendly.action === "retry" ? "Try again" : undefined}
+      onaction={loadFriendly.action === "retry" ? () => load() : undefined}
+    />
+  </div>
 {/if}
 
 <form class="card capture" onsubmit={capture}>
@@ -201,6 +221,13 @@
     </button>
   {/if}
   {#if saved}<p class="saved">{saved}</p>{/if}
+  {#if captureFriendly}
+    <Notice
+      title={captureFriendly.title}
+      detail={captureFriendly.detail}
+      raw={captureFriendly.raw}
+    />
+  {/if}
 </form>
 
 <section class="metrics">
@@ -311,6 +338,16 @@
       Open KuroBar on your desktop. Status appears here when both devices share a relay.
     </p>
   {/if}
+
+  {#if liveFriendly}
+    <div class="live-notice">
+      <Notice
+        title={liveFriendly.title}
+        detail={liveFriendly.detail}
+        raw={liveFriendly.raw}
+      />
+    </div>
+  {/if}
 </section>
 
 <section class="card">
@@ -326,7 +363,7 @@
   {#if nextReminder}
     <div class="next-reminder">
       <span class="clock"><Icon name="clock" size={18} /></span>
-      <div>
+      <div class="next-copy">
         <div class="next-title">{nextReminder.title}</div>
         <div class="next-meta">
           {formatClock(nextReminder.due_at)} · {formatRelative(nextReminder.due_at)}
@@ -508,12 +545,27 @@
   .next-title {
     font-size: 14px;
     font-weight: 700;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+  }
+
+  .next-copy {
+    min-width: 0;
+    flex: 1;
   }
 
   .next-meta {
     color: var(--muted);
     font-size: 11px;
     margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .note-list {
@@ -536,10 +588,18 @@
     border: 1px solid var(--line);
   }
 
+  .note-list li > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .note-list time {
     color: var(--muted);
     font-size: 10px;
     white-space: nowrap;
+    flex: none;
   }
 
   .sync-teaser {
@@ -566,6 +626,14 @@
 
   .live-card {
     margin-bottom: 10px;
+  }
+
+  .page-notice {
+    margin-bottom: 10px;
+  }
+
+  .live-notice {
+    margin-top: 11px;
   }
 
   .track {

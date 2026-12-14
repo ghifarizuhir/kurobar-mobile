@@ -1,8 +1,8 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import {
-    ensureNotificationPermission,
     permissionState,
+    requestNotificationPermission,
     type NotificationPermission,
   } from "../notifications";
 
@@ -21,8 +21,13 @@
 
   async function enableNotifications() {
     permissionBusy = true;
-    const granted = await ensureNotificationPermission();
-    permission = granted ? "granted" : "denied";
+    permission = await requestNotificationPermission();
+    permissionBusy = false;
+  }
+
+  async function checkNotifications() {
+    permissionBusy = true;
+    permission = await permissionState();
     permissionBusy = false;
   }
 </script>
@@ -64,21 +69,30 @@
         <div>
           <strong class="step-title">Reminders that show up</strong>
           <p class="step-copy">Local notifications can alert you while the app is closed.</p>
-          {#if permission !== "granted"}
+          {#if permission === "granted"}
+            <span class="enabled">Notifications enabled</span>
+          {:else if permission === "blocked"}
+            <button
+              class="permission"
+              type="button"
+              onclick={checkNotifications}
+              disabled={permissionBusy}
+            >
+              {permissionBusy ? "Checking…" : "Check again"}
+            </button>
+            <p class="permission-note">
+              Blocked. Allow notifications in Android Settings → Apps → KuroBar →
+              Notifications.
+            </p>
+          {:else}
             <button
               class="permission"
               type="button"
               onclick={enableNotifications}
               disabled={permissionBusy}
             >
-              {permissionBusy
-                ? "Asking…"
-                : permission === "denied"
-                  ? "Notifications blocked — open Settings"
-                  : "Enable notifications"}
+              {permissionBusy ? "Asking…" : "Enable notifications"}
             </button>
-          {:else}
-            <span class="enabled">Notifications enabled</span>
           {/if}
         </div>
       </div>
@@ -231,6 +245,13 @@
 
   .permission:disabled {
     opacity: 0.55;
+  }
+
+  .permission-note {
+    margin: 6px 0 0;
+    color: var(--amber);
+    font-size: 11px;
+    line-height: 1.45;
   }
 
   .enabled {

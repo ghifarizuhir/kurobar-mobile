@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import {
-    ensureNotificationPermission,
     permissionState,
+    requestNotificationPermission,
     scheduleTestNotification,
     type NotificationPermission,
   } from "../notifications";
@@ -21,12 +21,19 @@
   import { formatRelative } from "../format";
   import { refreshSyncStatus, syncStatus } from "../sync";
   import type { CrashReport, DeviceView, JoinStart } from "../types";
+  import { humanizeError } from "../errors";
+  import Notice from "../components/Notice.svelte";
 
   let permission = $state<NotificationPermission>("prompt");
   let noteCount = $state(0);
   let reminderCount = $state(0);
-  let message = $state("");
   let error = $state("");
+  let syncMessage = $state("");
+  let syncError = $state("");
+  let notificationMessage = $state("");
+  let notificationError = $state("");
+  let pairError = $state("");
+  let diagnosticsError = $state("");
   let busy = $state(false);
 
   let pairingUri = $state("");
@@ -34,8 +41,26 @@
   let devices = $state<DeviceView[]>([]);
   let devicesError = $state("");
   let confirmUnpair = $state(false);
+  let unpairPanel = $state<HTMLDivElement | null>(null);
+  let checking = $state(false);
   let reports = $state<CrashReport[]>([]);
   let diagnosticsMessage = $state("");
+
+  let pageFriendly = $derived(error ? humanizeError(error, "notes") : null);
+  let statusFriendly = $derived(
+    $syncStatus.error ? humanizeError($syncStatus.error, "sync") : null
+  );
+  let syncFriendly = $derived(syncError ? humanizeError(syncError, "sync") : null);
+  let devicesFriendly = $derived(
+    devicesError ? humanizeError(devicesError, "devices") : null
+  );
+  let pairFriendly = $derived(pairError ? humanizeError(pairError, "pairing") : null);
+  let notifFriendly = $derived(
+    notificationError ? humanizeError(notificationError, "notifications") : null
+  );
+  let diagFriendly = $derived(
+    diagnosticsError ? humanizeError(diagnosticsError, "diagnostics") : null
+  );
 
   let sas = $derived(
     joinStart ? joinStart.sas.replace(/^(\d{3})(\d{3})$/, "$1 $2") : ""
@@ -95,8 +120,9 @@
   async function loadReports() {
     try {
       reports = await crashReports();
-    } catch {
-      // Diagnostics are optional; a failed read must not break Settings.
+      diagnosticsError = "";
+    } catch (err) {
+      diagnosticsError = err instanceof Error ? err.message : String(err);
     }
   }
 
@@ -136,8 +162,9 @@
       await clearCrashReports();
       reports = [];
       diagnosticsMessage = "Crash reports cleared";
+      diagnosticsError = "";
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      diagnosticsError = err instanceof Error ? err.message : String(err);
     }
   }
 
@@ -150,22 +177,45 @@
     }
   });
 
+  $effect(() => {
+    if (confirmUnpair) {
+      unpairPanel?.scrollIntoView({ block: "center", behavior: "smooth" });
+      unpairPanel?.focus();
+    }
+  });
+
   async function enable() {
-    const granted = await ensureNotificationPermission();
-    permission = granted ? "granted" : "denied";
-    message = granted ? "Notifications enabled" : "";
+    notificationError = "";
+    notificationMessage = "";
+    permission = await requestNotificationPermission();
+    if (permission === "granted") {
+      notificationMessage = "Notifications enabled. Reminders can now alert you.";
+      await refreshSyncStatus();
+    }
+  }
+
+  async function checkNotifications() {
+    checking = true;
+    permission = await permissionState();
+    if (permission === "granted") {
+      notificationMessage = "Notifications are allowed again.";
+      notificationError = "";
+    } else {
+      notificationMessage = "";
+    }
+    checking = false;
   }
 
   async function test() {
     busy = true;
-    error = "";
-    message = "";
+    notificationError = "";
+    notificationMessage = "";
     try {
       await scheduleTestNotification(10);
-      message = "Test notification scheduled in 10 seconds. Close the app to verify.";
+      notificationMessage = "Test notification scheduled in 10 seconds. Close the app to verify.";
       permission = "granted";
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      notificationError = err instanceof Error ? err.message : String(err);
     } finally {
       busy = false;
     }
@@ -175,13 +225,13 @@
     const uri = pairingUri.trim();
     if (!uri || busy) return;
     busy = true;
-    error = "";
-    message = "";
+    pairError = "";
+    syncMessage = "";
     try {
       joinStart = await syncPairJoin(uri);
       pairingUri = "";
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      pairError = err instanceof Error ? err.message : String(err);
     } finally {
       busy = false;
     }
@@ -198,16 +248,16 @@
 
   async function runSync() {
     busy = true;
-    error = "";
-    message = "";
+    syncError = "";
+    syncMessage = "";
     try {
       const report = await syncNow();
       await refreshSyncStatus();
       await load();
       await loadDevices();
-      message = `Synced · pushed ${report.pushed} · pulled ${report.pulled} · applied ${report.applied}`;
+      syncMessage = `Synced · pushed ${report.pushed} · pulled ${report.pulled} · applied ${report.applied}`;
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      syncError = err instanceof Error ? err.message : String(err);
     } finally {
       busy = false;
     }
@@ -218,12 +268,12 @@
       return;
     }
     busy = true;
-    error = "";
+    syncError = "";
     try {
       await syncRevokeDevice(device.id);
       await loadDevices();
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      syncError = err instanceof Error ? err.message : String(err);
     } finally {
       busy = false;
     }
@@ -231,16 +281,16 @@
 
   async function unpair() {
     busy = true;
-    error = "";
+    syncError = "";
     try {
       await syncUnpair();
       joinStart = null;
       devices = [];
       confirmUnpair = false;
       await refreshSyncStatus();
-      message = "Unpaired. Local notes and reminders are still here. Pair again with a fresh link.";
+      syncMessage = "Unpaired. Local notes and reminders are still here. Pair again with a fresh link.";
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      syncError = err instanceof Error ? err.message : String(err);
     } finally {
       busy = false;
     }
@@ -264,16 +314,40 @@
     <h1 class="page-title">Settings</h1>
     <p class="page-desc">This phone, its sync, and what comes next.</p>
   </div>
-  <span class="badge" class:green={$syncStatus.paired && $syncStatus.connected}>
-    {$syncStatus.paired ? ($syncStatus.connected ? "synced" : "paired") : "local only"}
+  <span
+    class="badge"
+    class:green={$syncStatus.paired && $syncStatus.connected && !revoked}
+    class:amber={revoked}
+  >
+    {$syncStatus.paired
+      ? revoked
+        ? "revoked"
+        : $syncStatus.connected
+          ? "synced"
+          : "paired"
+      : "local only"}
   </span>
 </div>
 
-{#if error}
-  <div class="error">{error}</div>
+{#if pageFriendly}
+  <div class="page-notice">
+    <Notice
+      title={pageFriendly.title}
+      detail={pageFriendly.detail}
+      raw={pageFriendly.raw}
+      actionLabel={pageFriendly.action === "retry" ? "Try again" : undefined}
+      onaction={pageFriendly.action === "retry" ? () => load() : undefined}
+    />
+  </div>
 {/if}
-{#if $syncStatus.error}
-  <div class="error">Sync: {$syncStatus.error}</div>
+{#if statusFriendly && !revoked}
+  <div class="page-notice">
+    <Notice
+      title={statusFriendly.title}
+      detail={statusFriendly.detail}
+      raw={statusFriendly.raw}
+    />
+  </div>
 {/if}
 
 {#if $syncStatus.paired && revoked}
@@ -370,7 +444,11 @@
     </div>
 
     {#if confirmUnpair}
-      <div class="recovery-warning">
+      <div
+        class="recovery-warning"
+        bind:this={unpairPanel}
+        tabindex="-1"
+      >
         <div class="warning-title">Unpair this phone?</div>
         <p class="warning-body">
           Local notes and reminders stay, but sync stops immediately. The cursor
@@ -388,8 +466,33 @@
       </div>
     {/if}
 
-    {#if devicesError}
-      <p class="saved error-text">Devices: {devicesError}</p>
+    {#if syncFriendly && !revoked}
+      <div class="card-notice">
+        <Notice
+          title={syncFriendly.title}
+          detail={syncFriendly.detail}
+          raw={syncFriendly.raw}
+          actionLabel={syncFriendly.action === "retry" ? "Try again" : undefined}
+          onaction={syncFriendly.action === "retry" ? runSync : undefined}
+        />
+      </div>
+    {/if}
+    {#if syncMessage}
+      <div class="card-notice">
+        <Notice tone="success" title={syncMessage} />
+      </div>
+    {/if}
+
+    {#if devicesFriendly && !revoked}
+      <div class="card-notice">
+        <Notice
+          title={devicesFriendly.title}
+          detail={devicesFriendly.detail}
+          raw={devicesFriendly.raw}
+          actionLabel={devicesFriendly.action === "retry" ? "Try again" : undefined}
+          onaction={devicesFriendly.action === "retry" ? loadDevices : undefined}
+        />
+      </div>
     {/if}
 
     <div class="device-list">
@@ -428,6 +531,13 @@
     </div>
   {:else}
     <div class="pair-form">
+      {#if pairFriendly}
+        <Notice
+          title={pairFriendly.title}
+          detail={pairFriendly.detail}
+          raw={pairFriendly.raw}
+        />
+      {/if}
       <label class="field" for="pairing-uri">
         <span>Pairing link</span>
         <textarea
@@ -453,8 +563,6 @@
       </p>
     </div>
   {/if}
-
-  {#if message}<p class="saved">{message}</p>{/if}
 </section>
 
 <section class="card section">
@@ -509,7 +617,22 @@
       Clear
     </button>
   </div>
-  {#if diagnosticsMessage}<p class="saved">{diagnosticsMessage}</p>{/if}
+  {#if diagFriendly}
+    <div class="card-notice">
+      <Notice
+        title={diagFriendly.title}
+        detail={diagFriendly.detail}
+        raw={diagFriendly.raw}
+        actionLabel={diagFriendly.action === "retry" ? "Try again" : undefined}
+        onaction={diagFriendly.action === "retry" ? loadReports : undefined}
+      />
+    </div>
+  {/if}
+  {#if diagnosticsMessage}
+    <div class="card-notice">
+      <Notice tone="success" title={diagnosticsMessage} />
+    </div>
+  {/if}
 </section>
 
 <section class="card section">
@@ -518,18 +641,52 @@
       <div class="section-title">Notifications</div>
       <div class="section-hint">Reminders can alert you while the app is closed.</div>
     </div>
-    <span class="badge" class:green={permission === "granted"}>
-      {permission === "granted" ? "enabled" : permission === "denied" ? "blocked" : "off"}
+    <span
+      class="badge"
+      class:green={permission === "granted"}
+      class:amber={permission === "blocked"}
+    >
+      {permission === "granted"
+        ? "enabled"
+        : permission === "blocked"
+          ? "blocked"
+          : "off"}
     </span>
   </div>
+  {#if permission === "blocked"}
+    <p class="blocked-copy">
+      Android Settings → Apps → KuroBar → Notifications → Allow. Until then
+      reminders only appear while the app is open.
+    </p>
+  {/if}
   <div class="row actions">
-    {#if permission !== "granted"}
-      <button class="btn btn-primary" type="button" onclick={enable}>Enable notifications</button>
+    {#if permission === "blocked"}
+      <button class="btn" type="button" onclick={checkNotifications} disabled={checking}>
+        {checking ? "Checking…" : "Check again"}
+      </button>
+    {:else if permission === "prompt"}
+      <button class="btn btn-primary" type="button" onclick={enable}>
+        Enable notifications
+      </button>
     {/if}
     <button class="btn" type="button" onclick={test} disabled={busy}>
       {busy ? "Scheduling…" : "Test in 10s"}
     </button>
   </div>
+  {#if notifFriendly}
+    <div class="card-notice">
+      <Notice
+        title={notifFriendly.title}
+        detail={notifFriendly.detail}
+        raw={notifFriendly.raw}
+      />
+    </div>
+  {/if}
+  {#if notificationMessage}
+    <div class="card-notice">
+      <Notice tone="success" title={notificationMessage} />
+    </div>
+  {/if}
 </section>
 
 <section class="card section">
@@ -601,9 +758,17 @@
     flex-wrap: wrap;
   }
 
-  .saved {
-    margin: 10px 0 0;
-    color: var(--green);
+  .page-notice {
+    margin-bottom: 10px;
+  }
+
+  .card-notice {
+    margin-top: 11px;
+  }
+
+  .blocked-copy {
+    margin: 11px 0 0;
+    color: var(--amber);
     font-size: 11px;
     line-height: 1.5;
   }
@@ -657,10 +822,6 @@
     color: var(--muted);
     font-size: 11px;
     line-height: 1.5;
-  }
-
-  .saved.error-text {
-    color: var(--red);
   }
 
   .stats {

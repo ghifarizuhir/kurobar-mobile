@@ -1,19 +1,33 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+  import { get } from "svelte/store";
   import Icon from "../components/Icon.svelte";
   import type { NoteItem } from "../types";
   import { addNote, deleteNote, listNotes, updateNote } from "../api";
   import { firstLine, formatRelative } from "../format";
   import { dataVersion } from "../sync";
+  import { clearDraft, isDirty, noteDraft, writeDraft } from "../drafts";
+  import { humanizeError } from "../errors";
+  import Notice from "../components/Notice.svelte";
+
+  // A draft survives tab switches, the back gesture, and cold starts.
+  const initial = get(noteDraft);
 
   let notes = $state<NoteItem[]>([]);
   let query = $state("");
-  let selectedId = $state<number | null>(null);
-  let draft = $state("");
-  let editing = $state(false);
-  let composing = $state(false);
+  let selectedId = $state<number | null>(initial?.noteId ?? null);
+  let text = $state(initial?.content ?? "");
+  let baseline = $state(initial?.baseline ?? "");
+  let editing = $state(!!initial);
+  let composing = $state(initial?.composing ?? false);
+  let restored = $state(!!initial);
   let error = $state("");
   let loading = $state(true);
   let saving = $state(false);
+  let pending = $state<
+    null | { kind: "new" } | { kind: "open"; note: NoteItem }
+  >(null);
+  let keepButton = $state<HTMLButtonElement | null>(null);
 
   let filtered = $derived(
     notes.filter((note) =>
@@ -21,18 +35,29 @@
     )
   );
   let selected = $derived(notes.find((note) => note.id === selectedId) ?? null);
+  let draftPreview = $derived($noteDraft);
+  let unsavedDraft = $derived(isDirty(draftPreview));
+  let dirty = $derived(editing && text.trim() !== baseline.trim());
+  let friendly = $derived(error ? humanizeError(error, "notes") : null);
 
   async function load(preserve?: number | null) {
     try {
       notes = await listNotes();
       const target = preserve !== undefined ? preserve : selectedId;
-      if (target && notes.some((note) => note.id === target)) {
-        selectedId = target;
+      if (editing) {
+        // Keep the open editor intact; only drop a note that vanished remotely.
+        if (selectedId !== null && !notes.some((note) => note.id === selectedId)) {
+          selectedId = null;
+          composing = true;
+        }
       } else {
-        selectedId = notes[0]?.id ?? null;
+        selectedId =
+          target !== null && notes.some((note) => note.id === target)
+            ? target
+            : notes[0]?.id ?? null;
+        text = notes.find((note) => note.id === selectedId)?.content ?? "";
+        baseline = text;
       }
-      const current = notes.find((note) => note.id === selectedId);
-      if (!editing && !composing) draft = current?.content ?? "";
       error = "";
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
@@ -45,31 +70,151 @@
     if ($dataVersion >= 0) void load();
   });
 
-  function open(note: NoteItem) {
+  // Persist on every edit; clearing when the text matches the saved body.
+  $effect(() => {
+    if (!editing) return;
+    if (!text.trim() || text.trim() === baseline.trim()) {
+      if (get(noteDraft)) clearDraft();
+      return;
+    }
+    writeDraft({ noteId: selectedId, composing, baseline, content: text });
+  });
+
+  let pushed = false;
+
+  function pushEditorHistory() {
+    if (pushed) return;
+    try {
+      if (history.state?.kbNoteEditor) {
+        pushed = true;
+        return;
+      }
+      history.pushState({ kbNoteEditor: true }, "");
+      pushed = true;
+    } catch {
+      pushed = false;
+    }
+  }
+
+  function closeEditor() {
+    editing = false;
+    composing = false;
+    restored = false;
+    pending = null;
+    error = "";
+    if (pushed) {
+      pushed = false;
+      // Drop the guard entry so back does not need a second press later.
+      history.back();
+    }
+  }
+
+  onMount(() => {
+    if (editing) pushEditorHistory();
+    const onPop = () => {
+      if (!editing) return;
+      // Back closes the editor; the draft stays recoverable in the list.
+      pushed = false;
+      editing = false;
+      composing = false;
+      restored = false;
+      pending = null;
+      error = "";
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  });
+
+  function beginOpen(note: NoteItem) {
     selectedId = note.id;
-    draft = note.content;
+    text = note.content;
+    baseline = note.content;
     editing = true;
     composing = false;
+    restored = false;
+    pending = null;
     error = "";
+    pushEditorHistory();
+  }
+
+  function beginNew() {
+    selectedId = null;
+    text = "";
+    baseline = "";
+    editing = true;
+    composing = true;
+    restored = false;
+    pending = null;
+    error = "";
+    pushEditorHistory();
+  }
+
+  function open(note: NoteItem) {
+    const draft = get(noteDraft);
+    if (
+      isDirty(draft) &&
+      draft?.noteId === note.id &&
+      !draft.composing
+    ) {
+      resumeDraft();
+      return;
+    }
+    if ((editing && dirty) || isDirty(draft)) {
+      pending = { kind: "open", note };
+      return;
+    }
+    beginOpen(note);
   }
 
   function startNew() {
-    selectedId = null;
-    draft = "";
+    if (dirty || unsavedDraft) {
+      pending = { kind: "new" };
+      return;
+    }
+    beginNew();
+  }
+
+  function keepEditing() {
+    pending = null;
+  }
+
+  $effect(() => {
+    if (pending) keepButton?.focus();
+  });
+
+  function discardPending() {
+    const action = pending;
+    pending = null;
+    clearDraft();
+    if (action?.kind === "open") beginOpen(action.note);
+    else if (action?.kind === "new") beginNew();
+  }
+
+  function resumeDraft() {
+    const draft = get(noteDraft);
+    if (!draft) return;
+    selectedId = draft.noteId;
+    text = draft.content;
+    baseline = draft.baseline;
+    composing = draft.composing;
     editing = true;
-    composing = true;
+    restored = true;
+    pending = null;
     error = "";
+    pushEditorHistory();
+  }
+
+  function discardDraft() {
+    clearDraft();
   }
 
   function cancel() {
-    editing = false;
-    composing = false;
-    error = "";
-    draft = selected?.content ?? "";
+    clearDraft();
+    closeEditor();
   }
 
   async function save() {
-    const value = draft.trim();
+    const value = text.trim();
     if (!value) {
       error = "Note cannot be empty.";
       return;
@@ -79,13 +224,16 @@
     try {
       if (composing) {
         const created = await addNote(value);
-        editing = false;
-        composing = false;
+        clearDraft();
+        closeEditor();
         await load(created.id);
       } else if (selected) {
         await updateNote(selected.id, value);
-        editing = false;
+        clearDraft();
+        closeEditor();
         await load(selected.id);
+      } else {
+        error = "This note is still loading. Try again in a moment.";
       }
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
@@ -100,19 +248,14 @@
     saving = true;
     try {
       await deleteNote(selected.id);
-      editing = false;
-      selectingAfterDelete();
+      clearDraft();
+      closeEditor();
       await load(null);
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
     } finally {
       saving = false;
     }
-  }
-
-  function selectingAfterDelete() {
-    selectedId = null;
-    composing = false;
   }
 </script>
 
@@ -127,8 +270,33 @@
   </button>
 </div>
 
-{#if error}
-  <div class="error">{error}</div>
+{#if friendly && !editing}
+  <div class="page-notice">
+    <Notice
+      title={friendly.title}
+      detail={friendly.detail}
+      raw={friendly.raw}
+      actionLabel={friendly.action === "retry" ? "Try again" : undefined}
+      onaction={friendly.action === "retry" ? () => load() : undefined}
+    />
+  </div>
+{/if}
+
+{#if pending}
+  <section class="card confirm" aria-live="assertive">
+    <div class="confirm-title">Unsaved changes</div>
+    <p class="confirm-copy">
+      “{firstLine(text, 48)}” has not been saved yet.
+    </p>
+    <div class="editor-actions">
+      <button class="btn" type="button" onclick={keepEditing} bind:this={keepButton}>
+        Keep editing
+      </button>
+      <button class="btn btn-ghost danger" type="button" onclick={discardPending}>
+        {pending.kind === "new" ? "Discard and start new" : "Discard and open note"}
+      </button>
+    </div>
+  </section>
 {/if}
 
 {#if loading}
@@ -136,15 +304,25 @@
 {:else if editing}
   <section class="card editor">
     <div class="editor-head">
-      <span class="badge">{composing ? "new note" : "editing"}</span>
+      <div class="editor-flags">
+        <span class="badge">{composing ? "new note" : "editing"}</span>
+        {#if restored}<span class="badge amber">draft restored</span>{/if}
+      </div>
       {#if selected}<time>{formatRelative(selected.updated_at)}</time>{/if}
     </div>
     <textarea
       class="note-input"
-      bind:value={draft}
+      bind:value={text}
       placeholder="Write something worth keeping…"
       aria-label="Note content"
     ></textarea>
+    {#if friendly}
+      <Notice
+        title={friendly.title}
+        detail={friendly.detail}
+        raw={friendly.raw}
+      />
+    {/if}
     <div class="editor-actions">
       <button class="btn btn-ghost" type="button" onclick={cancel} disabled={saving}>
         Cancel
@@ -160,6 +338,28 @@
     </div>
   </section>
 {:else}
+  {#if draftPreview && unsavedDraft}
+    <div class="draft card">
+      <div class="draft-main">
+        <span class="draft-tag">Draft</span>
+        <div class="note-copy">
+          <div class="note-title">{firstLine(draftPreview.content, 48)}</div>
+          <div class="note-meta">
+            Not saved yet · {formatRelative(Math.floor(draftPreview.updatedAt / 1000))}
+          </div>
+        </div>
+      </div>
+      <div class="draft-actions">
+        <button class="btn btn-ghost" type="button" onclick={discardDraft}>
+          Discard
+        </button>
+        <button class="btn btn-primary" type="button" onclick={resumeDraft}>
+          Resume
+        </button>
+      </div>
+    </div>
+  {/if}
+
   <div class="search">
     <input
       class="input"
@@ -201,11 +401,19 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 10px;
+  }
+
+  .editor-flags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
   }
 
   .editor-head time {
     color: var(--muted);
     font-size: 10px;
+    flex: none;
   }
 
   .note-input {
@@ -238,6 +446,73 @@
 
   .danger {
     color: var(--red);
+  }
+
+  .confirm {
+    margin-bottom: 10px;
+    border-color: rgba(255, 207, 112, 0.3);
+    background: rgba(255, 207, 112, 0.06);
+  }
+
+  .page-notice {
+    margin-bottom: 10px;
+  }
+
+  .confirm-title {
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .confirm-copy {
+    margin: 4px 0 0;
+    color: var(--soft);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .confirm .editor-actions {
+    margin-top: 11px;
+    flex-wrap: wrap;
+  }
+
+  .draft {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+    border-color: rgba(140, 124, 255, 0.32);
+    background: rgba(109, 93, 252, 0.08);
+  }
+
+  .draft-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .draft-tag {
+    flex: none;
+    border: 1px solid rgba(140, 124, 255, 0.35);
+    background: rgba(140, 124, 255, 0.16);
+    color: #cfc8ff;
+    border-radius: 999px;
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+
+  .draft-actions {
+    display: flex;
+    gap: 6px;
+    flex: none;
+  }
+
+  .draft-actions .btn {
+    padding: 0 12px;
+    font-size: 12px;
   }
 
   .search {

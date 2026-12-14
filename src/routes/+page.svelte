@@ -20,6 +20,9 @@
 
   let active = $state<Tab>("home");
   let showOnboarding = $state(false);
+  let revoked = $derived(
+    ($syncStatus.error ?? "").toLowerCase().includes("revoked")
+  );
   const ONBOARDING_KEY = "kurobar.onboarded.v1";
 
   $effect(() => {
@@ -73,12 +76,14 @@
       <span class="brand-mark" aria-hidden="true"></span>
       <span>kurobar</span>
     </div>
-    <span class="badge" class:green={$syncStatus.connected}>
-      {$syncStatus.paired
-        ? $syncStatus.connected
-          ? "mobile · synced"
-          : "mobile · paired"
-        : "mobile · local"}
+    <span class="badge" class:green={$syncStatus.connected && !revoked} class:amber={revoked}>
+      {revoked
+        ? "mobile · revoked"
+        : $syncStatus.paired
+          ? $syncStatus.connected
+            ? "mobile · synced"
+            : "mobile · paired"
+          : "mobile · local"}
     </span>
   </header>
 

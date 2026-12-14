@@ -9,26 +9,56 @@ import type { ReminderItem } from "./types";
 
 const MAX_ID = 2_147_483_647;
 
-export type NotificationPermission = "granted" | "denied" | "prompt";
+export type NotificationPermission = "granted" | "prompt" | "blocked";
 
+const ASKED_KEY = "kurobar.notif-asked.v1";
+
+function markAsked(): void {
+  try {
+    localStorage.setItem(ASKED_KEY, "1");
+  } catch {
+    // Without storage we re-ask; the OS still answers honestly.
+  }
+}
+
+function hasAsked(): boolean {
+  try {
+    return localStorage.getItem(ASKED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The plugin only reports a boolean, so "asked before and still not granted"
+ * is the only honest signal that Android has stopped showing the dialog.
+ */
 export async function permissionState(): Promise<NotificationPermission> {
   try {
-    const granted = await isPermissionGranted();
-    if (granted) return "granted";
-    return "prompt";
+    if (await isPermissionGranted()) return "granted";
+    return hasAsked() ? "blocked" : "prompt";
   } catch {
-    return "denied";
+    return "blocked";
+  }
+}
+
+export async function requestNotificationPermission(): Promise<NotificationPermission> {
+  try {
+    if (await isPermissionGranted()) {
+      markAsked();
+      return "granted";
+    }
+    markAsked();
+    const result = await requestPermission();
+    return result === "granted" ? "granted" : "blocked";
+  } catch {
+    markAsked();
+    return "blocked";
   }
 }
 
 export async function ensureNotificationPermission(): Promise<boolean> {
-  try {
-    if (await isPermissionGranted()) return true;
-    const result = await requestPermission();
-    return result === "granted";
-  } catch {
-    return false;
-  }
+  return (await requestNotificationPermission()) === "granted";
 }
 
 function notificationId(id: number): number {
