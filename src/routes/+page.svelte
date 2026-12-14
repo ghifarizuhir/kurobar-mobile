@@ -145,7 +145,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 800;
     letter-spacing: -0.02em;
   }
@@ -187,7 +187,7 @@
     border: 0;
     border-radius: 14px;
     background: transparent;
-    color: #6f788a;
+    color: var(--muted);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -202,7 +202,7 @@
   }
 
   .tab-label {
-    font-size: 9px;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.01em;
   }

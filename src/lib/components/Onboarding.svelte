@@ -148,14 +148,17 @@
 
   .skip {
     position: absolute;
-    top: 16px;
-    right: 16px;
+    top: 8px;
+    right: 8px;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
     border: 0;
     background: transparent;
     color: var(--muted);
-    font-size: 12px;
+    font-size: 0.875rem;
     font-weight: 700;
-    padding: 6px;
+    padding: 0 8px;
     cursor: pointer;
   }
 
@@ -181,7 +184,7 @@
 
   h1 {
     margin: 6px 0 8px;
-    font-size: 30px;
+    font-size: 1.875rem;
     line-height: 0.98;
     letter-spacing: -0.045em;
   }
@@ -189,7 +192,7 @@
   .lede {
     margin: 0;
     color: var(--soft);
-    font-size: 12px;
+    font-size: 0.8125rem;
     line-height: 1.5;
   }
 
@@ -220,26 +223,27 @@
 
   .step-title {
     display: block;
-    font-size: 12px;
+    font-size: 0.8125rem;
     margin-top: 1px;
   }
 
   .step-copy {
     margin: 3px 0 0;
     color: var(--muted);
-    font-size: 10.5px;
+    font-size: 0.8125rem;
     line-height: 1.45;
   }
 
   .permission {
     margin-top: 7px;
+    min-height: 44px;
     border: 1px solid rgba(140, 124, 255, 0.35);
-    border-radius: 9px;
+    border-radius: 11px;
     background: rgba(140, 124, 255, 0.12);
     color: #cfc8ff;
-    font-size: 10px;
+    font-size: 0.8125rem;
     font-weight: 700;
-    padding: 6px 9px;
+    padding: 0 12px;
     cursor: pointer;
   }
 
@@ -250,7 +254,7 @@
   .permission-note {
     margin: 6px 0 0;
     color: var(--amber);
-    font-size: 11px;
+    font-size: 0.8125rem;
     line-height: 1.45;
   }
 
@@ -258,7 +262,7 @@
     display: inline-block;
     margin-top: 6px;
     color: var(--green);
-    font-size: 10px;
+    font-size: 0.75rem;
     font-weight: 700;
   }
 
@@ -271,14 +275,14 @@
   .secondary {
     height: 46px;
     border-radius: 13px;
-    font-size: 13px;
+    font-size: 0.875rem;
     font-weight: 800;
     cursor: pointer;
   }
 
   .primary {
     border: 0;
-    background: linear-gradient(180deg, #9a8cff, #6d5dfc);
+    background: var(--primary-grad);
     color: #fff;
     box-shadow: 0 12px 30px rgba(109, 93, 252, 0.35);
   }
@@ -292,8 +296,8 @@
 
   .fine {
     margin: 10px 0 0;
-    color: #6f788a;
-    font-size: 9.5px;
+    color: var(--muted);
+    font-size: 0.75rem;
     line-height: 1.4;
     text-align: center;
   }

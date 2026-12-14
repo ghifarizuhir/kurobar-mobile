@@ -225,10 +225,22 @@
                 </div>
               </div>
               <div class="reminder-actions">
-                <button class="btn btn-ghost small" type="button" onclick={() => snooze(reminder)} disabled={busy}>
+                <button
+                  class="btn btn-ghost small"
+                  type="button"
+                  aria-label="Snooze 10 minutes"
+                  onclick={() => snooze(reminder)}
+                  disabled={busy}
+                >
                   10m
                 </button>
-                <button class="btn btn-ghost small check" type="button" onclick={() => done(reminder)} disabled={busy}>
+                <button
+                  class="btn btn-ghost small check"
+                  type="button"
+                  aria-label="Mark reminder done"
+                  onclick={() => done(reminder)}
+                  disabled={busy}
+                >
                   <Icon name="check" size={15} />
                 </button>
               </div>
@@ -271,14 +283,14 @@
   }
 
   .permission-title {
-    font-size: 13px;
+    font-size: 0.9375rem;
     font-weight: 700;
   }
 
   .permission p {
     margin: 3px 0 0;
     color: var(--muted);
-    font-size: 11px;
+    font-size: 0.8125rem;
     line-height: 1.45;
   }
 
@@ -292,7 +304,7 @@
   .add-form .input {
     border: 0;
     background: transparent;
-    height: 40px;
+    height: 44px;
   }
 
   .add-form .input:focus {
@@ -316,7 +328,7 @@
 
   .group-count {
     color: var(--muted);
-    font-size: 10px;
+    font-size: 0.75rem;
   }
 
   .reminder-list {
@@ -367,7 +379,7 @@
   }
 
   .reminder-title {
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 650;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -380,7 +392,7 @@
 
   .reminder-meta {
     color: var(--muted);
-    font-size: 10px;
+    font-size: 0.75rem;
     margin-top: 2px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -394,14 +406,14 @@
   }
 
   .small {
-    height: 34px;
-    padding: 0 10px;
-    font-size: 11px;
-    border-radius: 10px;
+    height: 44px;
+    padding: 0 12px;
+    font-size: 0.875rem;
+    border-radius: 12px;
   }
 
   .check {
-    width: 34px;
+    width: 44px;
     padding: 0;
     display: grid;
     place-items: center;

@@ -450,23 +450,26 @@
   }
 
   .capture-title {
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 700;
   }
 
   .capture-hint {
     color: var(--muted);
-    font-size: 11px;
+    font-size: 0.8125rem;
     line-height: 1.45;
     margin-top: 2px;
   }
 
   .text-action {
     align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
     border: 0;
     background: transparent;
     color: #b9afff;
-    font-size: 11px;
+    font-size: 0.8125rem;
     font-weight: 700;
     padding: 0;
     cursor: pointer;
@@ -475,7 +478,7 @@
   .saved {
     margin: 0;
     color: var(--green);
-    font-size: 11px;
+    font-size: 0.8125rem;
     font-weight: 600;
   }
 
@@ -496,14 +499,14 @@
   }
 
   .metric-value {
-    font-size: 20px;
+    font-size: 1.25rem;
     font-weight: 800;
     letter-spacing: -0.03em;
   }
 
   .metric-label {
     color: var(--muted);
-    font-size: 10px;
+    font-size: 0.75rem;
     font-weight: 600;
   }
 
@@ -516,7 +519,7 @@
   }
 
   .card-title {
-    font-size: 15px;
+    font-size: 0.9375rem;
     font-weight: 700;
     margin-top: 3px;
   }
@@ -543,7 +546,7 @@
   }
 
   .next-title {
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 700;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -561,7 +564,7 @@
 
   .next-meta {
     color: var(--muted);
-    font-size: 11px;
+    font-size: 0.8125rem;
     margin-top: 2px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -581,7 +584,7 @@
     display: flex;
     justify-content: space-between;
     gap: 10px;
-    font-size: 12px;
+    font-size: 0.8125rem;
     padding: 9px 11px;
     border-radius: 11px;
     background: rgba(0, 0, 0, 0.16);
@@ -597,7 +600,7 @@
 
   .note-list time {
     color: var(--muted);
-    font-size: 10px;
+    font-size: 0.75rem;
     white-space: nowrap;
     flex: none;
   }
@@ -612,15 +615,15 @@
   .sync-copy {
     margin: 5px 0 0;
     color: var(--muted);
-    font-size: 11px;
+    font-size: 0.8125rem;
     line-height: 1.5;
     max-width: 32ch;
   }
 
   .sync-action {
-    height: 34px;
-    padding: 0 12px;
-    font-size: 11px;
+    height: 44px;
+    padding: 0 14px;
+    font-size: 0.875rem;
     flex: none;
   }
 
@@ -641,7 +644,7 @@
   }
 
   .track-title {
-    font-size: 15px;
+    font-size: 0.9375rem;
     font-weight: 700;
     letter-spacing: -0.01em;
     white-space: nowrap;
@@ -651,7 +654,7 @@
 
   .track-meta {
     color: var(--muted);
-    font-size: 11px;
+    font-size: 0.8125rem;
     margin-top: 2px;
   }
 
@@ -675,7 +678,7 @@
     display: flex;
     justify-content: space-between;
     color: var(--muted);
-    font-size: 10px;
+    font-size: 0.75rem;
     margin-top: 5px;
   }
 
@@ -702,15 +705,15 @@
   .control.primary {
     width: 54px;
     height: 54px;
-    background: linear-gradient(180deg, #9a8cff, #6d5dfc);
+    background: var(--primary-grad);
     border-color: transparent;
     color: #fff;
     box-shadow: 0 8px 24px rgba(109, 93, 252, 0.35);
   }
 
   .control.small {
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
   }
 
   .control:disabled {
@@ -726,12 +729,13 @@
 
   .volume-range {
     flex: 1;
+    height: 44px;
     accent-color: #8c7cff;
   }
 
   .volume-value {
     color: var(--muted);
-    font-size: 11px;
+    font-size: 0.8125rem;
     min-width: 40px;
     text-align: right;
   }
@@ -739,13 +743,13 @@
   .live-empty {
     margin: 12px 0 0;
     color: var(--muted);
-    font-size: 12px;
+    font-size: 0.8125rem;
   }
 
   .live-hint {
     margin: 10px 0 0;
     color: var(--muted);
-    font-size: 10px;
+    font-size: 0.75rem;
     line-height: 1.5;
   }
 </style>

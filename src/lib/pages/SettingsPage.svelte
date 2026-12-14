@@ -741,13 +741,13 @@
   }
 
   .section-title {
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 700;
   }
 
   .section-hint {
     color: var(--muted);
-    font-size: 11px;
+    font-size: 0.8125rem;
     line-height: 1.45;
     margin-top: 3px;
     max-width: 34ch;
@@ -769,7 +769,7 @@
   .blocked-copy {
     margin: 11px 0 0;
     color: var(--amber);
-    font-size: 11px;
+    font-size: 0.8125rem;
     line-height: 1.5;
   }
 
@@ -787,14 +787,14 @@
   }
 
   .warning-title {
-    font-size: 12px;
+    font-size: 0.8125rem;
     font-weight: 800;
   }
 
   .warning-body {
     margin: 6px 0 0;
     color: var(--soft);
-    font-size: 11px;
+    font-size: 0.8125rem;
     line-height: 1.55;
   }
 
@@ -815,12 +815,12 @@
   }
 
   .recovery-title {
-    font-size: 11px;
+    font-size: 0.8125rem;
   }
 
   .recovery-text {
     color: var(--muted);
-    font-size: 11px;
+    font-size: 0.8125rem;
     line-height: 1.5;
   }
 
@@ -840,13 +840,13 @@
   }
 
   .stat-value {
-    font-size: 19px;
+    font-size: 1.1875rem;
     font-weight: 800;
     letter-spacing: -0.03em;
   }
 
   .stat-value.small {
-    font-size: 13px;
+    font-size: 0.875rem;
     line-height: 1.9;
     white-space: nowrap;
     overflow: hidden;
@@ -855,7 +855,7 @@
 
   .stat-label {
     color: var(--muted);
-    font-size: 10px;
+    font-size: 0.75rem;
     margin-top: 2px;
   }
 
@@ -871,7 +871,7 @@
     gap: 12px;
     padding: 9px 0;
     border-bottom: 1px solid var(--line);
-    font-size: 12px;
+    font-size: 0.8125rem;
   }
 
   .kv > span:first-child {
@@ -879,7 +879,7 @@
   }
 
   .kv code {
-    font-size: 11px;
+    font-size: 0.8125rem;
     color: var(--soft);
   }
 
@@ -893,7 +893,7 @@
   .pair-input {
     height: auto;
     padding: 10px 12px;
-    font-size: 11px;
+    font-size: 0.8125rem;
     line-height: 1.5;
     resize: none;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -902,7 +902,7 @@
   .hint {
     margin: 0;
     color: var(--muted);
-    font-size: 11px;
+    font-size: 0.8125rem;
     line-height: 1.5;
   }
 
@@ -922,13 +922,13 @@
   .pair-wait p {
     margin: 0;
     color: var(--soft);
-    font-size: 11px;
+    font-size: 0.8125rem;
     line-height: 1.55;
   }
 
   .sas {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 32px;
+    font-size: 2rem;
     font-weight: 800;
     letter-spacing: 0.16em;
     color: #d9d3ff;
@@ -982,25 +982,25 @@
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
-    font-size: 12px;
+    font-size: 0.8125rem;
     font-weight: 700;
   }
 
   .device-name .badge {
-    padding: 2px 7px;
-    font-size: 9px;
+    padding: 3px 8px;
+    font-size: 0.75rem;
   }
 
   .device-meta {
     color: var(--muted);
-    font-size: 10px;
+    font-size: 0.75rem;
     margin-top: 2px;
   }
 
   .btn-small {
-    height: 34px;
-    padding: 0 11px;
-    font-size: 11px;
+    height: 44px;
+    padding: 0 14px;
+    font-size: 0.875rem;
   }
 
   .danger {
@@ -1010,7 +1010,7 @@
 
   .empty-line {
     color: var(--muted);
-    font-size: 11px;
+    font-size: 0.8125rem;
     text-align: center;
     padding: 6px 0;
   }
@@ -1018,7 +1018,7 @@
   .about {
     margin: 11px 0 0;
     color: var(--muted);
-    font-size: 11px;
+    font-size: 0.8125rem;
     line-height: 1.55;
   }
 </style>

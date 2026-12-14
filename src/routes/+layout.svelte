@@ -7,13 +7,12 @@
 <style>
   :global(:root) {
     color-scheme: dark;
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     background: #07080b;
     color: #eef1f7;
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
-    -webkit-text-size-adjust: 100%;
     --bg: #07080b;
     --surface: rgba(255, 255, 255, 0.045);
     --surface-strong: rgba(255, 255, 255, 0.075);
@@ -27,6 +26,8 @@
     --amber: #ffcf70;
     --red: #ff8f8f;
     --radius: 18px;
+    /* White text clears 4.5:1 across the whole gradient. */
+    --primary-grad: linear-gradient(180deg, #6555e6, #5a4bdb);
   }
 
   :global(*) {
@@ -57,6 +58,14 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  :global(button:focus-visible),
+  :global(input:focus-visible),
+  :global(textarea:focus-visible),
+  :global(summary:focus-visible) {
+    outline: 2px solid rgba(155, 140, 255, 0.85);
+    outline-offset: 2px;
+  }
+
   :global(.card) {
     border: 1px solid var(--line);
     background: linear-gradient(180deg, var(--surface-strong), var(--surface));
@@ -66,7 +75,7 @@
   }
 
   :global(.eyebrow) {
-    font-size: 10px;
+    font-size: 0.75rem;
     letter-spacing: 0.16em;
     font-weight: 700;
     color: #9b8cff;
@@ -82,7 +91,7 @@
 
   :global(.page-title) {
     margin: 0;
-    font-size: 26px;
+    font-size: 1.625rem;
     line-height: 1.05;
     letter-spacing: -0.03em;
   }
@@ -90,7 +99,7 @@
   :global(.page-desc) {
     margin: 4px 0 0;
     color: var(--muted);
-    font-size: 12px;
+    font-size: 0.8125rem;
     line-height: 1.45;
   }
 
@@ -101,7 +110,7 @@
     border-radius: 13px;
     background: var(--surface-strong);
     color: var(--soft);
-    font-size: 13px;
+    font-size: 0.875rem;
     font-weight: 700;
     cursor: pointer;
     white-space: nowrap;
@@ -112,7 +121,7 @@
   }
 
   :global(.btn-primary) {
-    background: linear-gradient(180deg, #9a8cff, #6d5dfc);
+    background: var(--primary-grad);
     border-color: transparent;
     color: #fff;
   }
@@ -122,7 +131,7 @@
   }
 
   :global(.btn-icon) {
-    width: 40px;
+    width: 44px;
     padding: 0;
     display: inline-grid;
     place-items: center;
@@ -132,7 +141,7 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    font-size: 11px;
+    font-size: 0.8125rem;
     color: var(--muted);
   }
 
@@ -144,7 +153,7 @@
     background: rgba(0, 0, 0, 0.25);
     color: var(--ink);
     padding: 0 12px;
-    font-size: 14px;
+    font-size: 0.875rem;
     outline: none;
   }
 
@@ -154,7 +163,7 @@
   }
 
   :global(.input::placeholder) {
-    color: #6f788a;
+    color: var(--muted);
   }
 
   :global(.row) {
@@ -176,9 +185,10 @@
     background: rgba(255, 255, 255, 0.04);
     color: var(--soft);
     border-radius: 999px;
-    padding: 4px 9px;
-    font-size: 10px;
+    padding: 5px 10px;
+    font-size: 0.75rem;
     font-weight: 700;
+    white-space: nowrap;
   }
 
   :global(.badge.green) {
@@ -193,19 +203,10 @@
     background: rgba(255, 207, 112, 0.08);
   }
 
-  :global(.error) {
-    border: 1px solid rgba(255, 92, 92, 0.35);
-    background: rgba(255, 92, 92, 0.1);
-    color: #ffb4b4;
-    border-radius: 14px;
-    padding: 11px 13px;
-    font-size: 12px;
-    line-height: 1.5;
-  }
 
   :global(.empty) {
     color: var(--muted);
-    font-size: 12px;
+    font-size: 0.8125rem;
     line-height: 1.5;
     padding: 18px 0;
     text-align: center;

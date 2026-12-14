@@ -412,7 +412,7 @@
 
   .editor-head time {
     color: var(--muted);
-    font-size: 10px;
+    font-size: 0.75rem;
     flex: none;
   }
 
@@ -425,7 +425,7 @@
     background: rgba(0, 0, 0, 0.24);
     color: var(--ink);
     padding: 13px;
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1.6;
     outline: none;
   }
@@ -459,14 +459,14 @@
   }
 
   .confirm-title {
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 700;
   }
 
   .confirm-copy {
     margin: 4px 0 0;
     color: var(--soft);
-    font-size: 12px;
+    font-size: 0.8125rem;
     line-height: 1.5;
   }
 
@@ -499,7 +499,7 @@
     color: #cfc8ff;
     border-radius: 999px;
     padding: 3px 8px;
-    font-size: 11px;
+    font-size: 0.8125rem;
     font-weight: 700;
     line-height: 1.35;
   }
@@ -511,8 +511,8 @@
   }
 
   .draft-actions .btn {
-    padding: 0 12px;
-    font-size: 12px;
+    padding: 0 14px;
+    font-size: 0.875rem;
   }
 
   .search {
@@ -541,7 +541,7 @@
   }
 
   .note-title {
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 650;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -550,13 +550,13 @@
 
   .note-meta {
     color: var(--muted);
-    font-size: 10px;
+    font-size: 0.75rem;
     margin-top: 3px;
   }
 
   .chevron {
     color: var(--muted);
-    font-size: 22px;
+    font-size: 1.375rem;
     line-height: 1;
     flex: none;
   }

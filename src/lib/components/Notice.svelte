@@ -65,14 +65,14 @@
   }
 
   .notice-title {
-    font-size: 13px;
+    font-size: 0.875rem;
     font-weight: 700;
     line-height: 1.35;
   }
 
   .notice-detail {
     margin: 3px 0 0;
-    font-size: 12px;
+    font-size: 0.8125rem;
     line-height: 1.5;
     color: var(--soft);
   }
@@ -80,7 +80,7 @@
   .notice-action {
     flex: none;
     padding: 0 12px;
-    font-size: 12px;
+    font-size: 0.8125rem;
   }
 
   .notice-toggle {
@@ -92,7 +92,7 @@
     background: transparent;
     padding: 0;
     color: var(--soft);
-    font-size: 12px;
+    font-size: 0.8125rem;
     font-weight: 700;
     text-decoration: underline;
     text-underline-offset: 2px;
@@ -106,7 +106,7 @@
     background: rgba(0, 0, 0, 0.28);
     color: var(--soft);
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 11px;
+    font-size: 0.8125rem;
     line-height: 1.45;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
