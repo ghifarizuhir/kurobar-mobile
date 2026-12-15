@@ -87,3 +87,17 @@ export interface RemoteStatus {
   media: MediaStatus;
   volume: VolumeStatus;
 }
+
+export type ScanOutcome =
+  | { status: "scanned"; content: string }
+  | { status: "cancelled" }
+  | { status: "permission_denied" }
+  | { status: "no_camera" }
+  | { status: "error"; message: string };
+
+export interface ScanNotice {
+  title: string;
+  detail: string;
+  raw?: string;
+  actionLabel?: string;
+}
