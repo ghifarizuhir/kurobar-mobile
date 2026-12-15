@@ -10,6 +10,7 @@ mod crash;
 mod remote;
 #[cfg(target_os = "android")]
 mod secure;
+mod qr;
 mod sync;
 
 pub struct StorageState {
@@ -21,6 +22,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(qr::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
@@ -55,6 +57,7 @@ pub fn run() {
             sync::sync_devices,
             sync::sync_revoke_device,
             sync::sync_unpair,
+            qr::qr_scan,
             remote::notch_status,
             remote::notch_command,
         ])

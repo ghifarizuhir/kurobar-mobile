@@ -1,4 +1,8 @@
 <resources>
     <string name="app_name">"KuroBar"</string>
     <string name="main_activity_title">"KuroBar"</string>
+    <string name="qr_scan_title">"Scan pairing QR code"</string>
+    <string name="qr_scan_instruction">"Point your camera at the QR code on your desktop."</string>
+    <string name="qr_scan_cancel">"Cancel"</string>
+    <string name="qr_scan_error">"Couldn’t open the camera"</string>
 </resources>
