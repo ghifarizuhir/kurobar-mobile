@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { get } from "svelte/store";
+  import { pushState } from "$app/navigation";
+  import { page } from "$app/state";
   import Icon from "../components/Icon.svelte";
   import type { NoteItem } from "../types";
   import { addNote, deleteNote, listNotes, updateNote } from "../api";
@@ -104,11 +106,11 @@
   function pushEditorHistory() {
     if (pushed) return;
     try {
-      if (history.state?.kbNoteEditor) {
+      if ((page.state as { kbNoteEditor?: boolean } | null)?.kbNoteEditor) {
         pushed = true;
         return;
       }
-      history.pushState({ kbNoteEditor: true }, "");
+      pushState("", { kbNoteEditor: true });
       pushed = true;
     } catch {
       pushed = false;
@@ -446,7 +448,7 @@
 
   .note-input:focus {
     border-color: var(--signal);
-    box-shadow: 0 0 0 3px rgba(255, 180, 84, 0.16);
+    box-shadow: 0 0 0 3px var(--focus-halo);
   }
 
   .editor-actions {

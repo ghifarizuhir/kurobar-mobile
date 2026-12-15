@@ -23,6 +23,13 @@
     --surface-active: rgba(255, 255, 255, 0.07);
     --line: rgba(255, 255, 255, 0.09);
     --line-strong: rgba(255, 255, 255, 0.18);
+    --line-hover: rgba(255, 255, 255, 0.28);
+    --skeleton: rgba(255, 255, 255, 0.025);
+    --mark-border: rgba(255, 255, 255, 0.42);
+    --backdrop: rgba(0, 0, 0, 0.55);
+    --shadow-sheet: 0 18px 48px rgba(0, 0, 0, 0.55);
+    --focus-halo: rgba(255, 180, 84, 0.16);
+    --tabbar-height: calc(71px + env(safe-area-inset-bottom));
     --control-line: #626974;
     --ink: #f2f4f6;
     --muted: #9aa2af;
@@ -107,7 +114,7 @@
     align-items: flex-end;
     justify-content: space-between;
     gap: 12px;
-    margin: 0 0 16px;
+    margin: 0 0 12px;
   }
 
   :global(.page-title) {
@@ -140,7 +147,7 @@
   }
 
   :global(.btn:hover:not(:disabled)) {
-    border-color: rgba(255, 255, 255, 0.28);
+    border-color: var(--line-hover);
     background: var(--surface-hover-strong);
   }
 
@@ -207,7 +214,7 @@
 
   :global(.input:focus) {
     border-color: var(--signal);
-    box-shadow: 0 0 0 3px rgba(255, 180, 84, 0.16);
+    box-shadow: 0 0 0 3px var(--focus-halo);
   }
 
   :global(.input::placeholder) {

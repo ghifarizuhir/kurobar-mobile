@@ -149,7 +149,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: calc(12px + env(safe-area-inset-top)) 16px 10px;
+    padding: calc(2px + env(safe-area-inset-top)) 16px 2px;
+    min-height: 48px;
     background: var(--bg);
   }
 
@@ -168,7 +169,7 @@
     height: 11px;
     border-radius: 999px;
     background: #000000;
-    border: 1px solid rgba(255, 255, 255, 0.42);
+    border: 1px solid var(--mark-border);
     flex: none;
   }
 
@@ -177,8 +178,8 @@
     align-items: center;
     gap: 6px;
     min-height: 44px;
-    margin: -14px 0 -12px;
-    padding: 12px 0 10px 6px;
+    margin: 0;
+    padding: 0 0 0 6px;
     border: 0;
     background: transparent;
     color: var(--muted);
@@ -218,7 +219,7 @@
 
   .content {
     flex: 1;
-    padding: 4px 16px calc(96px + env(safe-area-inset-bottom));
+    padding: 4px 16px calc(var(--tabbar-height) + 10px);
   }
 
   .tabbar {
@@ -228,6 +229,7 @@
     bottom: 0;
     z-index: 20;
     width: min(100%, 560px);
+    height: var(--tabbar-height);
     margin: 0 auto;
     display: grid;
     grid-template-columns: repeat(4, 1fr);

@@ -85,7 +85,7 @@ export function syncBadgeLabel(state: SyncState): string {
     case "local":
       return "Local only";
     case "offline":
-      return "Offline";
+      return "Sync paused";
     case "pending":
       return "Syncing";
     default:

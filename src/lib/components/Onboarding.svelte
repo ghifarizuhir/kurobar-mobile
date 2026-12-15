@@ -15,9 +15,18 @@
   let { onDone, onPair }: Props = $props();
   let permission = $state<NotificationPermission>("prompt");
   let permissionBusy = $state(false);
+  let permissionStatusEl = $state<HTMLSpanElement | null>(null);
+  let permissionButton = $state<HTMLButtonElement | null>(null);
   let sheetEl = $state<HTMLDivElement | null>(null);
   let titleEl = $state<HTMLHeadingElement | null>(null);
   let previousFocus: HTMLElement | null = null;
+  let permissionStatus = $derived(
+    permission === "granted"
+      ? "Notifications enabled"
+      : permission === "blocked"
+        ? "Notifications are blocked."
+        : ""
+  );
 
   $effect(() => {
     void permissionState().then((state) => (permission = state));
@@ -88,12 +97,24 @@
     permissionBusy = true;
     permission = await requestNotificationPermission();
     permissionBusy = false;
+    await tick();
+    if (permission === "granted" || permission === "blocked") {
+      permissionStatusEl?.focus();
+    } else {
+      permissionButton?.focus();
+    }
   }
 
   async function checkNotifications() {
     permissionBusy = true;
     permission = await permissionState();
     permissionBusy = false;
+    await tick();
+    if (permission === "granted" || permission === "blocked") {
+      permissionStatusEl?.focus();
+    } else {
+      permissionButton?.focus();
+    }
   }
 </script>
 
@@ -130,7 +151,7 @@
           </div>
         </div>
         <div class="step">
-          <span class="step-icon"><Icon name="settings" size={18} /></span>
+          <span class="step-icon"><Icon name="link" size={18} /></span>
           <div>
             <strong class="step-title">Pair with your desktop</strong>
             <p class="step-copy">Paste a pairing link from Hub → Devices &amp; Sync.</p>
@@ -141,31 +162,42 @@
           <div>
             <strong class="step-title">Reminders that show up</strong>
             <p class="step-copy">Local notifications can alert you while the app is closed.</p>
-            {#if permission === "granted"}
-              <span class="enabled">Notifications enabled</span>
-            {:else if permission === "blocked"}
-              <button
-                class="btn permission"
-                type="button"
-                onclick={checkNotifications}
-                disabled={permissionBusy}
-              >
-                {permissionBusy ? "Checking…" : "Check again"}
-              </button>
-              <p class="permission-note">
-                Blocked. Allow notifications in Android Settings → Apps → KuroBar →
-                Notifications.
-              </p>
-            {:else}
-              <button
-                class="btn permission"
-                type="button"
-                onclick={enableNotifications}
-                disabled={permissionBusy}
-              >
-                {permissionBusy ? "Asking…" : "Enable notifications"}
-              </button>
-            {/if}
+            <div class="permission-area">
+              <span
+                class="permission-status"
+                class:enabled={permission === "granted"}
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                tabindex="-1"
+                bind:this={permissionStatusEl}
+              >{permissionStatus}</span>
+              {#if permission === "blocked"}
+                <button
+                  class="btn permission"
+                  bind:this={permissionButton}
+                  type="button"
+                  onclick={checkNotifications}
+                  disabled={permissionBusy}
+                >
+                  {permissionBusy ? "Checking…" : "Check again"}
+                </button>
+                <p class="permission-note">
+                  Blocked. Allow notifications in Android Settings → Apps → KuroBar →
+                  Notifications.
+                </p>
+              {:else if permission !== "granted"}
+                <button
+                  class="btn permission"
+                  bind:this={permissionButton}
+                  type="button"
+                  onclick={enableNotifications}
+                  disabled={permissionBusy}
+                >
+                  {permissionBusy ? "Asking…" : "Enable notifications"}
+                </button>
+              {/if}
+            </div>
           </div>
         </div>
       </div>
@@ -215,7 +247,7 @@
     height: 22px;
     border-radius: 999px;
     background: #000000;
-    border: 1px solid rgba(255, 255, 255, 0.42);
+    border: 1px solid var(--mark-border);
     flex: none;
   }
 
@@ -295,26 +327,45 @@
     text-wrap: pretty;
   }
 
+  .permission-area {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-height: 44px;
+  }
+
+  .permission-status {
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.4;
+    outline: none;
+  }
+
+  .permission-status:empty {
+    display: none;
+  }
+
+  .permission-status.enabled {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--green);
+  }
+
   .permission {
-    margin-top: 8px;
+    margin-top: 0;
     min-height: 44px;
     padding: 0 12px;
     font-size: 0.875rem;
   }
 
   .permission-note {
-    margin: 6px 0 0;
+    margin: 2px 0 0;
     color: var(--signal);
     font-size: 0.8125rem;
     line-height: 1.45;
-  }
-
-  .enabled {
-    display: inline-block;
-    margin-top: 6px;
-    color: var(--green);
-    font-size: 0.8125rem;
-    font-weight: 600;
   }
 
   .onboarding-bottom {

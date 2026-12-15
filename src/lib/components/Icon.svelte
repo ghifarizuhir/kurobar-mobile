@@ -11,6 +11,8 @@
       | "check"
       | "chevron"
       | "close"
+      | "equalizer"
+      | "link"
       | "play"
       | "pause"
       | "prev"
@@ -61,6 +63,14 @@
     <path d="m9 6 6 6-6 6" />
   {:else if name === "close"}
     <path d="M6 6l12 12M18 6 6 18" />
+  {:else if name === "equalizer"}
+    <path d="M6 4v16M12 4v16M18 4v16" />
+    <circle cx="6" cy="9" r="1.4" fill="currentColor" />
+    <circle cx="12" cy="15" r="1.4" fill="currentColor" />
+    <circle cx="18" cy="8" r="1.4" fill="currentColor" />
+  {:else if name === "link"}
+    <path d="M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L11 4.93" />
+    <path d="M14 11a5 5 0 0 0-7.07 0L4.81 13.12a5 5 0 0 0 7.07 7.07L13 19.07" />
   {:else if name === "play"}
     <path d="M9 5.5v13l10-6.5z" />
   {:else if name === "pause"}

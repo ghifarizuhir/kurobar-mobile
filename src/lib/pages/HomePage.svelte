@@ -40,6 +40,7 @@
   let preview = $state<ParsedReminder | null>(null);
   let previewRequest = 0;
   let liveOpen = $state(false);
+  let lastCommand = $state<{ action: string; options?: { percent?: number } } | null>(null);
   let sheetClose = $state<HTMLButtonElement | null>(null);
   let controlsSheet = $state<HTMLDivElement | null>(null);
 
@@ -96,7 +97,7 @@
       case "local":
         return "Pair with your desktop";
       case "offline":
-        return "Desktop offline";
+        return "Sync paused";
       case "pending":
         return "Changes waiting to sync";
       default:
@@ -154,11 +155,16 @@
 
   async function command(action: string, options?: { percent?: number }) {
     liveError = "";
+    lastCommand = { action, options };
     try {
       await notchCommand(action, options);
     } catch (err) {
       liveError = err instanceof Error ? err.message : String(err);
     }
+  }
+
+  function retryCommand() {
+    if (lastCommand) void command(lastCommand.action, lastCommand.options);
   }
 
   function previewVolume(event: Event) {
@@ -402,6 +408,7 @@
     />
   {/if}
 
+  <div class="capture-zone">
   <form class="capture" onsubmit={capture}>
     <div class="capture-head">
       <h2 class="capture-title">Add a note or reminder</h2>
@@ -467,7 +474,12 @@
   </form>
 
   {#if syncNeedsAttention}
-    <section class="sync-banner" class:warn={syncKind !== "local"} aria-live="polite">
+    <section
+      class="sync-banner"
+      class:warn={syncKind !== "local"}
+      class:local={syncKind === "local"}
+      aria-live="polite"
+    >
       <div class="sync-copy">
         <h2 class="sync-title">{syncTitle}</h2>
         <p class="sync-detail">{syncDetail}</p>
@@ -481,6 +493,7 @@
       </button>
     </section>
   {/if}
+  </div>
 
   <section class="band today-band" aria-label="Today">
     {#if loading}
@@ -596,14 +609,15 @@
             </button>
           {/if}
           <button
-            class="control compact"
+            class="control compact control-label"
             type="button"
             aria-label={liveOpen ? "Hide desktop controls" : "Show desktop controls"}
             aria-expanded={liveOpen}
             aria-controls="desktop-controls"
             onclick={() => (liveOpen = !liveOpen)}
           >
-            <Icon name="settings" size={18} />
+            <Icon name="equalizer" size={16} />
+            <span>Controls</span>
           </button>
         </div>
       </div>
@@ -613,11 +627,13 @@
           desktop reconnects.
         </p>
       {/if}
-      {#if liveFriendly}
+      {#if liveFriendly && !liveOpen}
         <Notice
           title={liveFriendly.title}
           detail={liveFriendly.detail}
           raw={liveFriendly.raw}
+          actionLabel={liveFriendly.action === "retry" ? "Try again" : undefined}
+          onaction={liveFriendly.action === "retry" ? retryCommand : undefined}
         />
       {/if}
     </section>
@@ -656,6 +672,18 @@
             <Icon name="close" size={18} />
           </button>
         </div>
+
+        {#if liveFriendly}
+          <div class="sheet-notice">
+            <Notice
+              title={liveFriendly.title}
+              detail={liveFriendly.detail}
+              raw={liveFriendly.raw}
+              actionLabel={liveFriendly.action === "retry" ? "Try again" : undefined}
+              onaction={liveFriendly.action === "retry" ? retryCommand : undefined}
+            />
+          </div>
+        {/if}
 
         {#if live.media.has_media}
           <div
@@ -747,6 +775,12 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-8);
+  }
+
+  .capture-zone {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
   }
 
   .band {
@@ -917,6 +951,10 @@
     border-color: var(--line-strong);
   }
 
+  .next-surface.due {
+    border-color: var(--signal-line);
+  }
+
   .next-icon {
     width: 24px;
     height: 24px;
@@ -986,7 +1024,7 @@
     height: 11px;
     width: 62%;
     border-radius: var(--radius-badge);
-    background: var(--surface-active);
+    background: var(--line);
   }
 
   .skeleton-line.short {
@@ -1003,7 +1041,7 @@
     display: block;
     height: 48px;
     border-bottom: 1px solid var(--line);
-    background: rgba(255, 255, 255, 0.025);
+    background: var(--skeleton);
   }
 
   .notes-block {
@@ -1070,7 +1108,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 12px 14px;
+    padding: 10px 14px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--surface);
@@ -1176,7 +1214,18 @@
 
   .control:hover:not(:disabled) {
     background: var(--surface-hover-strong);
-    border-color: rgba(255, 255, 255, 0.28);
+    border-color: var(--line-hover);
+  }
+
+  .control-label {
+    width: auto;
+    padding: 0 11px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    border-radius: 999px;
   }
 
   .control:disabled {
@@ -1191,6 +1240,10 @@
   .control.compact {
     width: 44px;
     height: 44px;
+  }
+
+  .control.compact.control-label {
+    width: auto;
   }
 
   .live-hint {
@@ -1210,22 +1263,29 @@
     position: fixed;
     inset: 0;
     z-index: 30;
-    background: rgba(0, 0, 0, 0.55);
+    background: var(--backdrop);
   }
 
   .controls-sheet {
     position: fixed;
     left: 50%;
-    bottom: calc(71px + env(safe-area-inset-bottom));
+    bottom: 0;
     transform: translateX(-50%);
     z-index: 40;
-    width: min(calc(100% - 24px), 536px);
-    padding: 16px;
+    width: min(100%, 560px);
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
     border: 1px solid var(--line-strong);
-    border-radius: var(--radius);
+    border-bottom: 0;
+    border-radius: var(--radius) var(--radius) 0 0;
     background: var(--surface-strong);
-    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+    box-shadow: var(--shadow-sheet);
     overscroll-behavior: contain;
+  }
+
+  .sheet-notice {
+    margin-top: 12px;
   }
 
   .sheet-head {
@@ -1322,15 +1382,20 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 12px 14px;
+    gap: 8px;
+    padding: 8px 10px 8px 12px;
     border: 1px solid var(--line);
-    border-radius: var(--radius);
+    border-radius: var(--radius-control);
     background: var(--surface);
   }
 
   .sync-banner.warn {
     border-color: var(--signal-line);
+    background: var(--signal-soft);
+  }
+
+  .sync-banner.local {
+    background: transparent;
   }
 
   .sync-copy {
@@ -1340,16 +1405,16 @@
 
   .sync-title {
     margin: 0;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     font-weight: 600;
-    line-height: 1.35;
+    line-height: 1.3;
   }
 
   .sync-detail {
-    margin: 3px 0 0;
+    margin: 1px 0 0;
     color: var(--muted);
     font-size: 0.8125rem;
-    line-height: 1.45;
+    line-height: 1.35;
     text-wrap: pretty;
   }
 
