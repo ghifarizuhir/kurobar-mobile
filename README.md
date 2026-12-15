@@ -13,7 +13,7 @@ background sync, and encrypted desktop pairing on top of the local-first shell.
 - Notes list/editor with search, edit, and soft delete.
 - Reminders with snooze/dismiss and grouped timeline.
 - Local notification scheduling, rescheduled after remote changes.
-- Pairing by pasting the desktop pairing link, with a 6-digit SAS check.
+- Pairing by scanning the desktop QR code with the phone camera, or pasting the pairing link, with a 6-digit SAS check.
 - Foreground sync loop (3s) while the app process is alive.
 - WorkManager background sync (15 min periodic, plus a pass shortly after
   leaving the app) with retry/backoff and a low-priority notification.
@@ -23,14 +23,14 @@ background sync, and encrypted desktop pairing on top of the local-first shell.
 - Local crash reports (Rust panics + Kotlin uncaught exceptions) with copy/clear
   in Settings. Nothing is uploaded automatically.
 - Settings: sync status, key storage, background sync, diagnostics, device
-  list, revoke, sync now, unpair, and recovery guidance.
+  list, remove device, sync now, unpair, and recovery guidance.
 - Home "Live from Desktop" card: now playing, progress, play/pause, prev/next,
   volume and mute, with a stale/offline state.
 - Bottom navigation; mobile-first layout; dark KuroBar visual language.
 
-What is not here yet: QR camera scanning, artwork/seek controls, a foreground
-service for real-time background sync, and background scheduling of reminders
-that arrive while the app is closed.
+What is not here yet: artwork/seek controls, a foreground service for real-time
+background sync, and background scheduling of reminders that arrive while the
+app is closed.
 
 ## Toolchain
 
@@ -145,8 +145,8 @@ cargo test --manifest-path ../kurobar-sync/Cargo.toml --workspace
 
 1. On the desktop: **Hub → Devices & Sync → Pair a device**. The Hub shows a
    QR code and a `kurobar://pair?...` link.
-2. On the phone: **Settings → Devices & sync**, paste the link, tap **Pair this
-   phone**.
+2. On the phone: **Settings → Devices & Sync**, tap **Scan QR code** and point
+   the camera at the QR code. Or paste the link and tap **Pair this phone**.
 3. Compare the 6-digit SAS on both screens, then tap **Approve device** on the
    desktop.
 4. The phone saves a Keystore-sealed `sync.json` in app data and starts a
@@ -154,11 +154,15 @@ cargo test --manifest-path ../kurobar-sync/Cargo.toml --workspace
    the background (15 min floor, or ~60s after leaving the app). Pulled
    notes/reminders refresh the pages and reschedule notifications.
 
-The device list in mobile Settings lists every space device; **Revoke** removes
-one and rotates the space key to a new epoch, **Unpair** deletes the local config,
-resets the sync cursor, and rotates the device id (local data stays). The sync
-engine fetches epoch keys before pulling, so history stays readable and revoked
-devices cannot receive new keys.
+Camera permission is requested only when scanning. QR decoding uses the bundled
+ML Kit scanner on-device, works offline without Google Play Services, and the
+paste-link field remains available as a fallback.
+
+The device list in mobile Settings lists every space device; **Remove** stops
+sync for one device and rotates the space key to a new epoch, **Unpair phone**
+deletes the local config, resets the sync cursor, and rotates the device id
+(local data stays). The sync engine fetches epoch keys before pulling, so
+history stays readable and revoked devices cannot receive new keys.
 
 ## Notifications
 
@@ -186,8 +190,8 @@ debug WebView headlessly:
 ```bash
 adb forward tcp:9225 localabstract:webview_devtools_remote_$(adb shell pidof app.kurobar.mobile)
 CDP_PORT=9225 node scripts/cdp.mjs eval "document.body.innerText"
-CDP_PORT=9225 node scripts/cdp.mjs fill "What’s on your mind" "20m stretch"
-CDP_PORT=9225 node scripts/cdp.mjs click "Add"
+CDP_PORT=9225 node scripts/cdp.mjs fill "Note or reminder" "20m follow up"
+CDP_PORT=9225 node scripts/cdp.mjs click "Add reminder"
 ```
 
 UIAutomator does not expose WebView text reliably; use CDP for UI checks.
@@ -206,3 +210,4 @@ UIAutomator does not expose WebView text reliably; use CDP for UI checks.
   pairing link restores sync. Unpairing keeps local data but rotates the device
   identity.
 - The notification permission is optional; the app remains usable without it.
+- Camera frames and scanned pairing links are not stored, logged, or uploaded.
