@@ -55,7 +55,7 @@
     flex-wrap: wrap;
     gap: 10px;
     border: 1px solid var(--line);
-    border-radius: 14px;
+    border-radius: var(--radius);
     padding: 11px 13px;
   }
 
@@ -102,8 +102,8 @@
   .notice-raw {
     margin: 6px 0 0;
     padding: 8px;
-    border-radius: 9px;
-    background: rgba(0, 0, 0, 0.28);
+    border-radius: var(--radius-badge);
+    background: var(--surface-input);
     color: var(--soft);
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.8125rem;
@@ -114,22 +114,22 @@
 
   .notice-toggle:focus-visible,
   .notice-action:focus-visible {
-    outline: 2px solid rgba(155, 140, 255, 0.8);
+    outline: 2px solid var(--signal);
     outline-offset: 2px;
   }
 
   .error {
-    border-color: rgba(255, 92, 92, 0.35);
-    background: rgba(255, 92, 92, 0.1);
+    border-color: var(--danger-line);
+    background: var(--danger-soft);
   }
 
   .error .notice-title {
-    color: #ffb4b4;
+    color: var(--red);
   }
 
   .success {
-    border-color: rgba(117, 240, 176, 0.3);
-    background: rgba(117, 240, 176, 0.08);
+    border-color: var(--ok-line);
+    background: var(--ok-soft);
   }
 
   .success .notice-title {
@@ -137,11 +137,11 @@
   }
 
   .info {
-    border-color: rgba(255, 207, 112, 0.3);
-    background: rgba(255, 207, 112, 0.07);
+    border-color: var(--signal-line);
+    background: var(--signal-soft);
   }
 
   .info .notice-title {
-    color: var(--amber);
+    color: var(--signal);
   }
 </style>

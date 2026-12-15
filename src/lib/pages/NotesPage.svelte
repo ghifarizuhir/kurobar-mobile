@@ -11,8 +11,15 @@
   import { humanizeError } from "../errors";
   import Notice from "../components/Notice.svelte";
 
+  interface Props {
+    focusNoteId?: number | null;
+  }
+
+  let { focusNoteId = null }: Props = $props();
+
   // A draft survives tab switches, the back gesture, and cold starts.
   const initial = get(noteDraft);
+  let focusHandled = false;
 
   let notes = $state<NoteItem[]>([]);
   let query = $state("");
@@ -44,6 +51,17 @@
   async function load(preserve?: number | null) {
     try {
       notes = await listNotes();
+      if (!focusHandled && focusNoteId != null) {
+        focusHandled = true;
+        if (!editing) {
+          const targetNote = notes.find((note) => note.id === focusNoteId);
+          if (targetNote) {
+            error = "";
+            beginOpen(targetNote);
+            return;
+          }
+        }
+      }
       const target = preserve !== undefined ? preserve : selectedId;
       if (editing) {
         // Keep the open editor intact; only drop a note that vanished remotely.
@@ -262,7 +280,6 @@
 
 <div class="page-head">
   <div>
-    <div class="eyebrow">CAPTURE</div>
     <h1 class="page-title">Notes</h1>
     <p class="page-desc">{notes.length} saved on this device</p>
   </div>
@@ -377,14 +394,10 @@
   {:else}
     <div class="note-rows">
       {#each filtered as note (note.id)}
-        <button class="note-row card" type="button" onclick={() => open(note)}>
-          <div class="note-copy">
-            <div class="note-title">{firstLine(note.content, 72)}</div>
-            <div class="note-meta">
-              {formatRelative(note.updated_at, $now)}
-            </div>
-          </div>
-          <span class="chevron">›</span>
+        <button class="note-row" type="button" onclick={() => open(note)}>
+          <span class="note-text">{firstLine(note.content)}</span>
+          <time>{formatRelative(note.updated_at, $now)}</time>
+          <span class="chevron" aria-hidden="true"><Icon name="chevron" size={18} /></span>
         </button>
       {/each}
     </div>
@@ -421,18 +434,19 @@
     width: 100%;
     min-height: 260px;
     resize: vertical;
-    border-radius: 14px;
-    border: 1px solid var(--line);
-    background: rgba(0, 0, 0, 0.24);
+    border-radius: var(--radius-control);
+    border: 1px solid var(--control-line);
+    background: var(--surface-input);
     color: var(--ink);
     padding: 13px;
-    font-size: 0.9375rem;
+    font-size: 1rem;
     line-height: 1.6;
     outline: none;
   }
 
   .note-input:focus {
-    border-color: rgba(155, 140, 255, 0.7);
+    border-color: var(--signal);
+    box-shadow: 0 0 0 3px rgba(255, 180, 84, 0.16);
   }
 
   .editor-actions {
@@ -451,8 +465,8 @@
 
   .confirm {
     margin-bottom: 10px;
-    border-color: rgba(255, 207, 112, 0.3);
-    background: rgba(255, 207, 112, 0.06);
+    border-color: var(--signal-line);
+    background: var(--signal-soft);
   }
 
   .page-notice {
@@ -482,8 +496,8 @@
     justify-content: space-between;
     gap: 10px;
     margin-bottom: 10px;
-    border-color: rgba(140, 124, 255, 0.32);
-    background: rgba(109, 93, 252, 0.08);
+    border-color: var(--signal-line);
+    background: var(--signal-soft);
   }
 
   .draft-main {
@@ -495,13 +509,13 @@
 
   .draft-tag {
     flex: none;
-    border: 1px solid rgba(140, 124, 255, 0.35);
-    background: rgba(140, 124, 255, 0.16);
-    color: #cfc8ff;
-    border-radius: 999px;
-    padding: 3px 8px;
-    font-size: 0.8125rem;
-    font-weight: 700;
+    border: 1px solid var(--signal-line);
+    background: var(--signal-soft);
+    color: var(--signal);
+    border-radius: var(--radius-badge);
+    padding: 3px 7px;
+    font-size: 0.75rem;
+    font-weight: 600;
     line-height: 1.35;
   }
 
@@ -523,18 +537,47 @@
   .note-rows {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    border-top: 1px solid var(--line);
   }
 
   .note-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 10px;
-    text-align: left;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 2px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
     color: var(--ink);
+    font: inherit;
+    font-size: 0.875rem;
+    text-align: left;
     cursor: pointer;
-    padding: 13px 14px;
+  }
+
+  .note-row:hover {
+    background: var(--surface-hover);
+  }
+
+  .note-text {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.35;
+  }
+
+  .note-row time {
+    color: var(--muted);
+    font-size: 0.8125rem;
+    white-space: nowrap;
+    flex: none;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
 
   .note-copy {
@@ -543,7 +586,7 @@
 
   .note-title {
     font-size: 0.875rem;
-    font-weight: 650;
+    font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -551,14 +594,13 @@
 
   .note-meta {
     color: var(--muted);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     margin-top: 3px;
   }
 
   .chevron {
+    display: inline-flex;
     color: var(--muted);
-    font-size: 1.375rem;
-    line-height: 1;
     flex: none;
   }
 </style>

@@ -66,3 +66,29 @@ async function refreshNotifications(): Promise<void> {
     // Notifications are best-effort; a failed reschedule must not break sync.
   }
 }
+
+export type SyncState = "revoked" | "local" | "offline" | "pending" | "synced";
+
+/** One canonical sync state so no screen can show "Synced" with changes waiting. */
+export function syncState(status: SyncStatus): SyncState {
+  if ((status.error ?? "").toLowerCase().includes("revoked")) return "revoked";
+  if (!status.paired) return "local";
+  if (!status.connected) return "offline";
+  if (status.pending_outbox > 0) return "pending";
+  return "synced";
+}
+
+export function syncBadgeLabel(state: SyncState): string {
+  switch (state) {
+    case "revoked":
+      return "Pairing removed";
+    case "local":
+      return "Local only";
+    case "offline":
+      return "Offline";
+    case "pending":
+      return "Syncing";
+    default:
+      return "Synced";
+  }
+}

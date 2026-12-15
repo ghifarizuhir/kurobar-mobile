@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount, tick } from "svelte";
   import Icon from "./Icon.svelte";
   import {
     permissionState,
@@ -14,9 +15,73 @@
   let { onDone, onPair }: Props = $props();
   let permission = $state<NotificationPermission>("prompt");
   let permissionBusy = $state(false);
+  let sheetEl = $state<HTMLDivElement | null>(null);
+  let titleEl = $state<HTMLHeadingElement | null>(null);
+  let previousFocus: HTMLElement | null = null;
 
   $effect(() => {
     void permissionState().then((state) => (permission = state));
+  });
+
+  function focusableItems(): HTMLElement[] {
+    if (!sheetEl) return [];
+    return Array.from(
+      sheetEl.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((element) => element.offsetParent !== null);
+  }
+
+  onMount(() => {
+    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const shell = document.querySelector<HTMLElement>(".shell");
+    const previousOverflow = document.body.style.overflow;
+    shell?.setAttribute("inert", "");
+    shell?.setAttribute("aria-hidden", "true");
+    document.body.style.overflow = "hidden";
+    void tick().then(() => titleEl?.focus());
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onDone();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const items = focusableItems();
+      if (items.length === 0) {
+        event.preventDefault();
+        titleEl?.focus();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const activeEl =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (event.shiftKey) {
+        if (
+          !activeEl ||
+          activeEl === first ||
+          activeEl === titleEl ||
+          !sheetEl?.contains(activeEl)
+        ) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (!activeEl || activeEl === last || !sheetEl?.contains(activeEl)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      shell?.removeAttribute("inert");
+      shell?.removeAttribute("aria-hidden");
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus?.();
+    };
   });
 
   async function enableNotifications() {
@@ -32,80 +97,88 @@
   }
 </script>
 
-<div class="onboarding" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
-  <div class="glow" aria-hidden="true"></div>
-  <div class="sheet">
-    <button class="skip" type="button" onclick={onDone} aria-label="Skip welcome">
-      Skip
-    </button>
+<div
+  class="onboarding"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="onboarding-title"
+  bind:this={sheetEl}
+>
+  <div class="onboarding-inner">
+    <div class="onboarding-top">
+      <div class="top-row">
+        <div class="mark" aria-hidden="true"></div>
+        <button class="skip" type="button" onclick={onDone}>
+          Skip
+        </button>
+      </div>
 
-    <div class="mark" aria-hidden="true">
-      <span class="mark-core"></span>
+      <h1 id="onboarding-title" bind:this={titleEl} tabindex="-1">
+        Your notch,<br />pocket-sized.
+      </h1>
+      <p class="lede">
+        Notes and reminders land here first, then sync to your desktop through
+        your own encrypted relay.
+      </p>
+
+      <div class="steps">
+        <div class="step">
+          <span class="step-icon"><Icon name="notes" size={18} /></span>
+          <div>
+            <strong class="step-title">Local-first by default</strong>
+            <p class="step-copy">Everything works offline. The relay only ever sees ciphertext.</p>
+          </div>
+        </div>
+        <div class="step">
+          <span class="step-icon"><Icon name="settings" size={18} /></span>
+          <div>
+            <strong class="step-title">Pair with your desktop</strong>
+            <p class="step-copy">Paste a pairing link from Hub → Devices &amp; Sync.</p>
+          </div>
+        </div>
+        <div class="step">
+          <span class="step-icon"><Icon name="bell" size={18} /></span>
+          <div>
+            <strong class="step-title">Reminders that show up</strong>
+            <p class="step-copy">Local notifications can alert you while the app is closed.</p>
+            {#if permission === "granted"}
+              <span class="enabled">Notifications enabled</span>
+            {:else if permission === "blocked"}
+              <button
+                class="btn permission"
+                type="button"
+                onclick={checkNotifications}
+                disabled={permissionBusy}
+              >
+                {permissionBusy ? "Checking…" : "Check again"}
+              </button>
+              <p class="permission-note">
+                Blocked. Allow notifications in Android Settings → Apps → KuroBar →
+                Notifications.
+              </p>
+            {:else}
+              <button
+                class="btn permission"
+                type="button"
+                onclick={enableNotifications}
+                disabled={permissionBusy}
+              >
+                {permissionBusy ? "Asking…" : "Enable notifications"}
+              </button>
+            {/if}
+          </div>
+        </div>
+      </div>
     </div>
-    <div class="eyebrow">WELCOME TO KUROBAR</div>
-    <h1 id="onboarding-title">Your notch,<br />pocket-sized.</h1>
-    <p class="lede">
-      Notes and reminders land here first, then sync to your desktop through
-      your own encrypted relay.
-    </p>
 
-    <div class="steps">
-      <div class="step">
-        <span class="step-mark"><Icon name="notes" size={15} /></span>
-        <div>
-          <strong class="step-title">Local-first by default</strong>
-          <p class="step-copy">Everything works offline. The relay only ever sees ciphertext.</p>
-        </div>
-      </div>
-      <div class="step">
-        <span class="step-mark"><Icon name="settings" size={15} /></span>
-        <div>
-          <strong class="step-title">Pair with your desktop</strong>
-          <p class="step-copy">Paste a pairing link from Hub → Devices &amp; Sync.</p>
-        </div>
-      </div>
-      <div class="step">
-        <span class="step-mark"><Icon name="bell" size={15} /></span>
-        <div>
-          <strong class="step-title">Reminders that show up</strong>
-          <p class="step-copy">Local notifications can alert you while the app is closed.</p>
-          {#if permission === "granted"}
-            <span class="enabled">Notifications enabled</span>
-          {:else if permission === "blocked"}
-            <button
-              class="permission"
-              type="button"
-              onclick={checkNotifications}
-              disabled={permissionBusy}
-            >
-              {permissionBusy ? "Checking…" : "Check again"}
-            </button>
-            <p class="permission-note">
-              Blocked. Allow notifications in Android Settings → Apps → KuroBar →
-              Notifications.
-            </p>
-          {:else}
-            <button
-              class="permission"
-              type="button"
-              onclick={enableNotifications}
-              disabled={permissionBusy}
-            >
-              {permissionBusy ? "Asking…" : "Enable notifications"}
-            </button>
-          {/if}
-        </div>
-      </div>
-    </div>
-
-    <div class="actions">
-      <button class="primary" type="button" onclick={onPair}>
+    <div class="onboarding-bottom">
+      <button class="btn btn-primary pair-button" type="button" onclick={onPair}>
         Pair with desktop
       </button>
+      <p class="fine">
+        Or tap Skip and pair later from Settings. Nothing is uploaded by default.
+      </p>
     </div>
-    <p class="fine">
-      Or tap Skip and pair later from Settings. Nothing is uploaded by default.
-    </p>
   </div>
 </div>
 
@@ -115,144 +188,123 @@
     inset: 0;
     z-index: 100;
     display: flex;
-    align-items: flex-start;
     justify-content: center;
-    padding: calc(12px + env(safe-area-inset-top)) 12px
+    padding: calc(16px + env(safe-area-inset-top)) 20px
       calc(16px + env(safe-area-inset-bottom));
-    background: rgba(4, 5, 9, 0.94);
-    backdrop-filter: blur(18px);
+    background: var(--bg);
     overflow-y: auto;
   }
 
-  .glow {
-    position: absolute;
-    inset: -20% -30% auto;
-    height: 60%;
-    background:
-      radial-gradient(60% 50% at 50% 40%, rgba(140, 124, 255, 0.32), transparent 70%),
-      radial-gradient(40% 40% at 80% 10%, rgba(49, 200, 255, 0.18), transparent 70%);
-    pointer-events: none;
+  .onboarding-inner {
+    width: min(100%, 400px);
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
   }
 
-  .sheet {
-    position: relative;
-    width: min(100%, 480px);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 24px;
-    background: linear-gradient(180deg, rgba(29, 27, 46, 0.96), rgba(11, 12, 18, 0.98));
-    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55);
-    padding: 22px 18px 16px;
-    margin: 0 auto;
-  }
-
-  .skip {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    display: inline-flex;
+  .top-row {
+    display: flex;
     align-items: center;
+    justify-content: space-between;
+    gap: 12px;
     min-height: 44px;
-    border: 0;
-    background: transparent;
-    color: var(--muted);
-    font-size: 0.875rem;
-    font-weight: 700;
-    padding: 0 8px;
-    cursor: pointer;
   }
 
   .mark {
-    width: 40px;
-    height: 40px;
-    border-radius: 13px;
-    display: grid;
-    place-items: center;
-    margin-bottom: 12px;
-    background:
-      radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.92), transparent 30%),
-      linear-gradient(145deg, #9a8cff, #31c8ff);
-    box-shadow: 0 0 34px rgba(109, 93, 252, 0.55);
+    width: 56px;
+    height: 22px;
+    border-radius: 999px;
+    background: #000000;
+    border: 1px solid rgba(255, 255, 255, 0.42);
+    flex: none;
   }
 
-  .mark-core {
-    width: 14px;
-    height: 14px;
-    border-radius: 5px;
-    background: rgba(7, 8, 11, 0.82);
+  .skip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--soft);
+    font-size: 0.875rem;
+    font-weight: 600;
+    padding: 0 6px;
+    cursor: pointer;
+  }
+
+  .skip:hover {
+    color: var(--ink);
   }
 
   h1 {
-    margin: 6px 0 8px;
+    margin: 28px 0 10px;
     font-size: 1.875rem;
-    line-height: 0.98;
+    line-height: 1.02;
     letter-spacing: -0.045em;
+    font-weight: 700;
+    text-wrap: balance;
+    outline: none;
   }
 
   .lede {
     margin: 0;
     color: var(--soft);
-    font-size: 0.8125rem;
+    font-size: 0.9375rem;
     line-height: 1.5;
+    max-width: 34ch;
+    text-wrap: pretty;
   }
 
   .steps {
     display: flex;
     flex-direction: column;
-    margin: 16px 0 8px;
+    gap: 16px;
+    margin: 28px 0 0;
   }
 
   .step {
     display: flex;
     align-items: flex-start;
-    margin-bottom: 11px;
+    gap: 12px;
   }
 
-  .step-mark {
-    width: 32px;
-    height: 32px;
-    flex: none;
+  .step-icon {
+    width: 20px;
+    height: 20px;
+    margin-top: 1px;
     display: grid;
     place-items: center;
-    border-radius: 10px;
-    border: 1px solid rgba(140, 124, 255, 0.28);
-    background: rgba(140, 124, 255, 0.1);
-    color: #b9afff;
-    margin-right: 12px;
+    color: var(--muted);
+    flex: none;
   }
 
   .step-title {
     display: block;
-    font-size: 0.8125rem;
-    margin-top: 1px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.35;
   }
 
   .step-copy {
     margin: 3px 0 0;
     color: var(--muted);
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
     line-height: 1.45;
+    text-wrap: pretty;
   }
 
   .permission {
-    margin-top: 7px;
+    margin-top: 8px;
     min-height: 44px;
-    border: 1px solid rgba(140, 124, 255, 0.35);
-    border-radius: 11px;
-    background: rgba(140, 124, 255, 0.12);
-    color: #cfc8ff;
-    font-size: 0.8125rem;
-    font-weight: 700;
     padding: 0 12px;
-    cursor: pointer;
-  }
-
-  .permission:disabled {
-    opacity: 0.55;
+    font-size: 0.875rem;
   }
 
   .permission-note {
     margin: 6px 0 0;
-    color: var(--amber);
+    color: var(--signal);
     font-size: 0.8125rem;
     line-height: 1.45;
   }
@@ -261,36 +313,30 @@
     display: inline-block;
     margin-top: 6px;
     color: var(--green);
-    font-size: 0.75rem;
-    font-weight: 700;
+    font-size: 0.8125rem;
+    font-weight: 600;
   }
 
-  .actions {
+  .onboarding-bottom {
+    margin-top: auto;
+    padding-top: 32px;
     display: flex;
     flex-direction: column;
+    gap: 10px;
   }
 
-  .primary {
-    height: 46px;
-    border-radius: 13px;
-    font-size: 0.875rem;
-    font-weight: 800;
-    cursor: pointer;
+  .pair-button {
+    width: 100%;
+    height: 48px;
+    font-size: 0.9375rem;
   }
-
-  .primary {
-    border: 0;
-    background: var(--primary-grad);
-    color: #fff;
-    box-shadow: 0 12px 30px rgba(109, 93, 252, 0.35);
-  }
-
 
   .fine {
-    margin: 10px 0 0;
+    margin: 0;
     color: var(--muted);
-    font-size: 0.75rem;
-    line-height: 1.4;
+    font-size: 0.8125rem;
+    line-height: 1.45;
     text-align: center;
+    text-wrap: pretty;
   }
 </style>

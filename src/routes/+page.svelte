@@ -6,7 +6,13 @@
   import NotesPage from "../lib/pages/NotesPage.svelte";
   import RemindersPage from "../lib/pages/RemindersPage.svelte";
   import SettingsPage from "../lib/pages/SettingsPage.svelte";
-  import { refreshSyncStatus, startSyncBridge, syncStatus } from "../lib/sync";
+  import {
+    refreshSyncStatus,
+    startSyncBridge,
+    syncBadgeLabel,
+    syncState,
+    syncStatus,
+  } from "../lib/sync";
   import { startRemoteBridge } from "../lib/remote";
 
   type Tab = "home" | "notes" | "reminders" | "settings";
@@ -20,9 +26,9 @@
 
   let active = $state<Tab>("home");
   let showOnboarding = $state(false);
-  let revoked = $derived(
-    ($syncStatus.error ?? "").toLowerCase().includes("revoked")
-  );
+  let notesTarget = $state<number | null>(null);
+  let syncKind = $derived(syncState($syncStatus));
+  let syncLabel = $derived(syncBadgeLabel(syncKind));
   const ONBOARDING_KEY = "kurobar.onboarded.v1";
 
   $effect(() => {
@@ -57,7 +63,12 @@
 
   function pairFromOnboarding() {
     finishOnboarding();
-    active = "settings";
+    navigate("settings");
+  }
+
+  function navigate(tab: Tab, noteId?: number) {
+    notesTarget = tab === "notes" && noteId != null ? noteId : null;
+    active = tab;
   }
 </script>
 
@@ -67,7 +78,7 @@
     name="viewport"
     content="width=device-width, initial-scale=1, viewport-fit=cover"
   />
-  <meta name="theme-color" content="#07080b" />
+  <meta name="theme-color" content="#08090a" />
 </svelte:head>
 
 <div class="shell">
@@ -76,22 +87,24 @@
       <span class="brand-mark" aria-hidden="true"></span>
       <span>kurobar</span>
     </div>
-    <span class="badge" class:green={$syncStatus.connected && !revoked} class:amber={revoked}>
-      {revoked
-        ? "mobile · revoked"
-        : $syncStatus.paired
-          ? $syncStatus.connected
-            ? "mobile · synced"
-            : "mobile · paired"
-          : "mobile · local"}
-    </span>
+    <button
+      type="button"
+      class="sync-status"
+      class:ok={syncKind === "synced"}
+      class:warn={syncKind === "offline" || syncKind === "pending" || syncKind === "revoked"}
+      aria-label={`Sync status: ${syncLabel}. Open sync settings`}
+      onclick={() => navigate("settings")}
+    >
+      <span class="sync-dot" aria-hidden="true"></span>
+      <span aria-live="polite">{syncLabel}</span>
+    </button>
   </header>
 
   <main class="content">
     {#if active === "home"}
-      <HomePage onNavigate={(tab) => (active = tab)} />
+      <HomePage onNavigate={(tab, noteId) => navigate(tab, noteId)} />
     {:else if active === "notes"}
-      <NotesPage />
+      <NotesPage focusNoteId={notesTarget} />
     {:else if active === "reminders"}
       <RemindersPage />
     {:else}
@@ -106,7 +119,7 @@
         class="tab"
         class:active={active === tab.id}
         aria-current={active === tab.id ? "page" : undefined}
-        onclick={() => (active = tab.id)}
+        onclick={() => navigate(tab.id)}
       >
         <span class="tab-icon"><Icon name={tab.icon} size={20} /></span>
         <span class="tab-label">{tab.label}</span>
@@ -137,8 +150,7 @@
     justify-content: space-between;
     gap: 10px;
     padding: calc(12px + env(safe-area-inset-top)) 16px 10px;
-    background: linear-gradient(180deg, rgba(7, 8, 11, 0.94), rgba(7, 8, 11, 0.72));
-    backdrop-filter: blur(16px);
+    background: var(--bg);
   }
 
   .brand {
@@ -146,23 +158,67 @@
     align-items: center;
     gap: 8px;
     font-size: 0.875rem;
-    font-weight: 800;
+    font-weight: 700;
     letter-spacing: -0.02em;
   }
 
+  /* The notch: a plain black capsule. No gradient, no glow, no knob. */
   .brand-mark {
-    width: 18px;
-    height: 18px;
-    border-radius: 7px;
-    background:
-      radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.9), transparent 28%),
-      linear-gradient(145deg, #9a8cff, #31c8ff);
-    box-shadow: 0 0 18px rgba(109, 93, 252, 0.55);
+    width: 30px;
+    height: 11px;
+    border-radius: 999px;
+    background: #000000;
+    border: 1px solid rgba(255, 255, 255, 0.42);
+    flex: none;
+  }
+
+  .sync-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    margin: -14px 0 -12px;
+    padding: 12px 0 10px 6px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .sync-status:hover {
+    color: var(--ink);
+  }
+
+  .sync-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--muted);
+    flex: none;
+  }
+
+  .sync-status.ok {
+    color: var(--soft);
+  }
+
+  .sync-status.ok .sync-dot {
+    background: var(--green);
+  }
+
+  .sync-status.warn {
+    color: var(--soft);
+  }
+
+  .sync-status.warn .sync-dot {
+    background: var(--signal);
   }
 
   .content {
     flex: 1;
-    padding: 6px 14px calc(96px + env(safe-area-inset-bottom));
+    padding: 4px 16px calc(96px + env(safe-area-inset-bottom));
   }
 
   .tabbar {
@@ -176,16 +232,15 @@
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 4px;
-    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--line);
-    background: rgba(8, 9, 13, 0.96);
-    backdrop-filter: blur(18px);
+    background: var(--bg);
   }
 
   .tab {
     height: 54px;
     border: 0;
-    border-radius: 14px;
+    border-radius: var(--radius-control);
     background: transparent;
     color: var(--muted);
     display: flex;
@@ -196,6 +251,10 @@
     cursor: pointer;
   }
 
+  .tab:hover {
+    color: var(--soft);
+  }
+
   .tab-icon {
     display: grid;
     place-items: center;
@@ -203,17 +262,16 @@
 
   .tab-label {
     font-size: 0.75rem;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: 0.01em;
   }
 
   .tab.active {
-    color: #d9d3ff;
-    background: rgba(140, 124, 255, 0.12);
+    color: var(--ink);
+    background: var(--surface-active);
   }
 
   .tab.active .tab-icon {
-    color: #a99cff;
-    filter: drop-shadow(0 0 8px rgba(140, 124, 255, 0.5));
+    color: var(--ink);
   }
 </style>

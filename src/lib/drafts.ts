@@ -82,3 +82,56 @@ export function clearDraft(): void {
 export function isDirty(draft: NoteDraft | null): boolean {
   return !!draft && draft.content.trim() !== draft.baseline.trim();
 }
+
+/**
+ * One-line capture text on Home. Kept separate from the note editor draft so
+ * switching tabs or an Android back gesture cannot discard a half-typed entry.
+ */
+const CAPTURE_KEY = "kurobar.capture-draft.v1";
+
+export const captureDraft = writable<string>(readCaptureDraft());
+
+function readCaptureDraft(): string {
+  if (typeof localStorage === "undefined") return "";
+  try {
+    const raw = localStorage.getItem(CAPTURE_KEY);
+    if (!raw) return "";
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return "";
+    const value = parsed as { content?: unknown; updatedAt?: unknown };
+    if (typeof value.content !== "string" || !value.content.trim()) return "";
+    if (typeof value.updatedAt !== "number") return "";
+    if (Date.now() - value.updatedAt > MAX_AGE_MS) return "";
+    return value.content;
+  } catch {
+    return "";
+  }
+}
+
+export function writeCaptureDraft(content: string): void {
+  if (!content.trim()) {
+    clearCaptureDraft();
+    return;
+  }
+  if (readCaptureDraft() === content) return;
+  captureDraft.set(content);
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(
+      CAPTURE_KEY,
+      JSON.stringify({ content, updatedAt: Date.now() })
+    );
+  } catch {
+    // The in-memory store still protects this session.
+  }
+}
+
+export function clearCaptureDraft(): void {
+  captureDraft.set("");
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.removeItem(CAPTURE_KEY);
+  } catch {
+    // Nothing else to clear.
+  }
+}

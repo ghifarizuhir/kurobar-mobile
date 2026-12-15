@@ -23,6 +23,7 @@
   import type { CrashReport, DeviceView, JoinStart } from "../types";
   import { humanizeError } from "../errors";
   import { now } from "../clock";
+  import Icon from "../components/Icon.svelte";
   import Notice from "../components/Notice.svelte";
 
   let permission = $state<NotificationPermission>("prompt");
@@ -311,23 +312,9 @@
 
 <div class="page-head">
   <div>
-    <div class="eyebrow">DEVICE</div>
     <h1 class="page-title">Settings</h1>
     <p class="page-desc">This phone, its sync, and what comes next.</p>
   </div>
-  <span
-    class="badge"
-    class:green={$syncStatus.paired && $syncStatus.connected && !revoked}
-    class:amber={revoked}
-  >
-    {$syncStatus.paired
-      ? revoked
-        ? "revoked"
-        : $syncStatus.connected
-          ? "synced"
-          : "paired"
-      : "local only"}
-  </span>
 </div>
 
 {#if pageFriendly}
@@ -642,7 +629,9 @@
       <span class="section-title">Advanced</span>
       <span class="section-hint">Recovery and crash reports</span>
     </span>
-    <span class="advanced-chevron" aria-hidden="true">›</span>
+    <span class="advanced-chevron" aria-hidden="true">
+      <Icon name="chevron" size={18} />
+    </span>
   </summary>
   <div class="advanced-body">
     <div class="recovery-list">
@@ -763,21 +752,21 @@
 
   .blocked-copy {
     margin: 11px 0 0;
-    color: var(--amber);
+    color: var(--signal);
     font-size: 0.8125rem;
     line-height: 1.5;
   }
 
   .revoked-card {
-    border-color: rgba(255, 176, 74, 0.38);
-    background: rgba(255, 176, 74, 0.07);
+    border-color: var(--signal-line);
+    background: var(--signal-soft);
   }
 
   .recovery-warning {
     margin-top: 12px;
-    border: 1px solid rgba(255, 90, 100, 0.35);
-    background: rgba(255, 90, 100, 0.07);
-    border-radius: 13px;
+    border: 1px solid var(--danger-line);
+    background: var(--danger-soft);
+    border-radius: var(--radius-control);
     padding: 12px;
   }
 
@@ -854,9 +843,8 @@
   }
 
   .advanced-chevron {
+    display: inline-flex;
     color: var(--muted);
-    font-size: 1.25rem;
-    line-height: 1;
     flex: none;
     transition: transform 160ms ease;
   }
@@ -875,8 +863,8 @@
 
   .stats > div {
     border: 1px solid var(--line);
-    background: rgba(0, 0, 0, 0.16);
-    border-radius: 12px;
+    background: var(--surface-input);
+    border-radius: var(--radius-control);
     padding: 11px;
     min-width: 0;
   }
@@ -950,9 +938,9 @@
 
   .pair-wait {
     margin-top: 14px;
-    border: 1px solid rgba(140, 124, 255, 0.32);
-    background: rgba(109, 93, 252, 0.09);
-    border-radius: 14px;
+    border: 1px solid var(--signal-line);
+    background: var(--signal-soft);
+    border-radius: var(--radius);
     padding: 16px;
     display: flex;
     flex-direction: column;
@@ -973,8 +961,7 @@
     font-size: 2rem;
     font-weight: 800;
     letter-spacing: 0.16em;
-    color: #d9d3ff;
-    text-shadow: 0 0 22px rgba(140, 124, 255, 0.55);
+    color: var(--signal);
   }
 
   .device-list {
@@ -990,9 +977,9 @@
     justify-content: space-between;
     gap: 10px;
     border: 1px solid var(--line);
-    border-radius: 13px;
+    border-radius: var(--radius-control);
     padding: 10px 11px;
-    background: rgba(0, 0, 0, 0.16);
+    background: var(--surface-input);
   }
 
   .device.muted {
@@ -1010,13 +997,12 @@
     width: 8px;
     height: 8px;
     border-radius: 999px;
-    background: #596070;
+    background: var(--muted);
     flex: none;
   }
 
   .device-dot.online {
     background: var(--green);
-    box-shadow: 0 0 10px rgba(117, 240, 176, 0.7);
   }
 
   .device-name {
@@ -1047,7 +1033,7 @@
 
   .danger {
     color: var(--red);
-    border-color: rgba(255, 143, 143, 0.28);
+    border-color: var(--danger-line);
   }
 
   .empty-line {

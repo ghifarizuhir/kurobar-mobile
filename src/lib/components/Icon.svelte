@@ -9,6 +9,8 @@
       | "trash"
       | "clock"
       | "check"
+      | "chevron"
+      | "close"
       | "play"
       | "pause"
       | "prev"
@@ -55,6 +57,10 @@
     <path d="M12 7v5l3 2" />
   {:else if name === "check"}
     <path d="m5 12 5 5 9-10" />
+  {:else if name === "chevron"}
+    <path d="m9 6 6 6-6 6" />
+  {:else if name === "close"}
+    <path d="M6 6l12 12M18 6 6 18" />
   {:else if name === "play"}
     <path d="M9 5.5v13l10-6.5z" />
   {:else if name === "pause"}

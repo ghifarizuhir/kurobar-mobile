@@ -1,36 +1,47 @@
 <script lang="ts">
+  import { get } from "svelte/store";
   import Icon from "../components/Icon.svelte";
   import type { NoteItem, ParsedReminder, ReminderItem } from "../types";
-  import { addNote, addReminder, listNotes, listReminders, notchCommand, previewReminder } from "../api";
+  import {
+    addNote,
+    addReminder,
+    deleteNote,
+    listNotes,
+    listReminders,
+    notchCommand,
+    previewReminder,
+  } from "../api";
   import { firstLine, formatClock, formatRelative } from "../format";
+  import { now } from "../clock";
   import { resyncReminders } from "../notifications";
-  import { dataVersion, syncStatus } from "../sync";
+  import { dataVersion, syncState, syncStatus } from "../sync";
   import { remoteStatus } from "../remote";
   import { humanizeError } from "../errors";
+  import { captureDraft, clearCaptureDraft, writeCaptureDraft } from "../drafts";
   import Notice from "../components/Notice.svelte";
 
   interface Props {
-    onNavigate: (tab: "notes" | "reminders" | "settings") => void;
+    onNavigate: (tab: "notes" | "reminders" | "settings", noteId?: number) => void;
   }
 
   let { onNavigate }: Props = $props();
 
   let notes = $state<NoteItem[]>([]);
   let reminders = $state<ReminderItem[]>([]);
-  let input = $state("");
+  let input = $state(get(captureDraft));
   let busy = $state(false);
+  let loading = $state(true);
   let loadError = $state("");
   let captureError = $state("");
   let liveError = $state("");
   let saved = $state("");
-  let loading = $state(true);
+  let savedUndo = $state<{ id: number; content: string } | null>(null);
   let verdict = $state<"idle" | "checking" | "reminder" | "note">("idle");
   let preview = $state<ParsedReminder | null>(null);
   let previewRequest = 0;
   let liveOpen = $state(false);
-  let syncLabel = $derived(
-    $syncStatus.paired ? ($syncStatus.connected ? "synced" : "paired") : "local"
-  );
+  let sheetClose = $state<HTMLButtonElement | null>(null);
+  let controlsSheet = $state<HTMLDivElement | null>(null);
 
   let loadFriendly = $derived(loadError ? humanizeError(loadError, "notes") : null);
   let captureFriendly = $derived(
@@ -59,7 +70,7 @@
   });
 
   let live = $derived($remoteStatus);
-  let liveStale = $derived(live ? Math.floor(clock / 1000) - live.updated_at > 8 : true);
+  let liveStale = $derived(live ? Math.floor(clock / 1000) - live.updated_at > 15 : true);
   let livePosition = $derived.by(() => {
     if (!live?.media.has_media) return 0;
     const elapsed = live.media.playing
@@ -76,11 +87,69 @@
       : 0
   );
 
+  let syncKind = $derived(syncState($syncStatus));
+  let syncNeedsAttention = $derived(syncKind !== "synced");
+  let syncTitle = $derived.by(() => {
+    switch (syncKind) {
+      case "revoked":
+        return "Pairing removed";
+      case "local":
+        return "Pair with your desktop";
+      case "offline":
+        return "Desktop offline";
+      case "pending":
+        return "Changes waiting to sync";
+      default:
+        return "Synced with desktop";
+    }
+  });
+  let syncDetail = $derived.by(() => {
+    const status = $syncStatus;
+    const relative = status.last_sync_at
+      ? formatRelative(status.last_sync_at, $now)
+      : "";
+    const waiting = status.pending_outbox;
+    const changes = `${waiting} ${waiting === 1 ? "change" : "changes"}`;
+    switch (syncKind) {
+      case "revoked":
+        return "Pair again from Settings to resume sync.";
+      case "local":
+        return "Notes stay on this phone until paired.";
+      case "offline": {
+        const parts = [status.last_sync_at ? `Last synced ${relative}` : "Not synced yet"];
+        if (waiting > 0) parts.push(`${changes} waiting`);
+        return parts.join(" · ");
+      }
+      case "pending":
+        return `${changes} queued on this phone.`;
+      default:
+        return status.last_sync_at
+          ? `Last synced ${relative}.`
+          : "Connected. Nothing waiting.";
+    }
+  });
+  let syncActionLabel = $derived(syncKind === "local" ? "Pair" : "Sync settings");
+
   function formatDuration(seconds: number): string {
     const total = Math.max(0, Math.floor(seconds));
     const minutes = Math.floor(total / 60);
     const rest = total % 60;
     return `${minutes}:${rest.toString().padStart(2, "0")}`;
+  }
+
+  function formatElapsed(ts: number, nowMs: number): string {
+    const past = Math.max(0, Math.floor(nowMs / 1000) - ts);
+    if (past < 60) return `${past}s ago`;
+    return formatRelative(ts, nowMs);
+  }
+
+  function portal(node: HTMLElement) {
+    document.body.appendChild(node);
+    return {
+      destroy() {
+        node.remove();
+      },
+    };
   }
 
   async function command(action: string, options?: { percent?: number }) {
@@ -121,6 +190,10 @@
     if ($dataVersion >= 0) void load();
   });
 
+  $effect(() => {
+    writeCaptureDraft(input);
+  });
+
   // Classify while typing so the button never commits to something the user
   // cannot see. The request id drops out-of-order previews.
   $effect(() => {
@@ -133,6 +206,7 @@
     }
     // A new line invalidates the previous save confirmation.
     saved = "";
+    savedUndo = null;
     verdict = "checking";
     const timer = setTimeout(async () => {
       try {
@@ -173,22 +247,26 @@
     busy = true;
     captureError = "";
     saved = "";
+    savedUndo = null;
     try {
-      let preview;
+      let parsed;
       try {
-        preview = await previewReminder(value);
+        parsed = await previewReminder(value);
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         if (!isParserMessage(message)) throw err;
-        await addNote(value);
+        const created = await addNote(value);
         input = "";
+        clearCaptureDraft();
         saved = "Saved as a note";
+        savedUndo = { id: created.id, content: value };
         await load();
         return;
       }
       await addReminder(value);
       input = "";
-      saved = `Reminder · ${preview.formatted_due}`;
+      clearCaptureDraft();
+      saved = `Reminder saved for ${parsed.formatted_due}`;
       await load();
       await resyncReminders(reminders);
     } catch (err) {
@@ -203,10 +281,14 @@
     if (!value || busy) return;
     busy = true;
     captureError = "";
+    saved = "";
+    savedUndo = null;
     try {
-      await addNote(value);
+      const created = await addNote(value);
       input = "";
+      clearCaptureDraft();
       saved = "Saved as a note";
+      savedUndo = { id: created.id, content: value };
       await load();
     } catch (err) {
       captureError = err instanceof Error ? err.message : String(err);
@@ -214,21 +296,103 @@
       busy = false;
     }
   }
+
+  async function undoCapture() {
+    const pending = savedUndo;
+    if (!pending || busy) return;
+    busy = true;
+    captureError = "";
+    try {
+      await deleteNote(pending.id);
+      saved = "";
+      savedUndo = null;
+      input = pending.content;
+      await load();
+    } catch (err) {
+      captureError = err instanceof Error ? err.message : String(err);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function closeControls() {
+    liveOpen = false;
+  }
+
+  // The desktop controls open as a modal sheet: focus stays inside, the page
+  // behind is inert and scroll-locked, Escape closes, and focus returns.
+  $effect(() => {
+    if (!liveOpen) return;
+    const shell = document.querySelector<HTMLElement>(".shell");
+    const previousOverflow = document.body.style.overflow;
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    shell?.setAttribute("inert", "");
+    shell?.setAttribute("aria-hidden", "true");
+    document.body.style.overflow = "hidden";
+    sheetClose?.focus();
+
+    const focusableItems = (): HTMLElement[] => {
+      if (!controlsSheet) return [];
+      return Array.from(
+        controlsSheet.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((element) => element.offsetParent !== null);
+    };
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        liveOpen = false;
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const items = focusableItems();
+      if (items.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const activeEl =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (event.shiftKey) {
+        if (!activeEl || activeEl === first || !controlsSheet?.contains(activeEl)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (!activeEl || activeEl === last || !controlsSheet?.contains(activeEl)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      shell?.removeAttribute("inert");
+      shell?.removeAttribute("aria-hidden");
+      document.body.style.overflow = previousOverflow;
+      const trigger = document.querySelector<HTMLButtonElement>(
+        'button[aria-controls="desktop-controls"]'
+      );
+      const target =
+        previousFocus && previousFocus !== document.body ? previousFocus : trigger;
+      target?.focus?.();
+    };
+  });
 </script>
 
 <div class="page-head">
   <div>
-    <div class="eyebrow">KUROBAR MOBILE</div>
     <h1 class="page-title">Today</h1>
-    <p class="page-desc">{dateLabel} · local-first</p>
+    <p class="page-desc">{dateLabel}</p>
   </div>
-  <span class="badge" class:green={!loadError} class:amber={!!loadError}>
-    {loadError ? "needs a retry" : "on device"}
-  </span>
 </div>
 
-{#if loadFriendly}
-  <div class="page-notice">
+<div class="home">
+  {#if loadFriendly}
     <Notice
       title={loadFriendly.title}
       detail={loadFriendly.detail}
@@ -236,178 +400,311 @@
       actionLabel={loadFriendly.action === "retry" ? "Try again" : undefined}
       onaction={loadFriendly.action === "retry" ? () => load() : undefined}
     />
-  </div>
-{/if}
+  {/if}
 
-<form class="card capture" onsubmit={capture}>
-  <div class="capture-head">
-    <span class="capture-mark"><Icon name="plus" size={15} /></span>
-    <div>
-      <div class="capture-title">One line in.</div>
-      <div class="capture-hint">
-        “20m laundry” becomes a reminder. Anything else becomes a note.
-      </div>
+  <form class="capture" onsubmit={capture}>
+    <div class="capture-head">
+      <h2 class="capture-title">Add a note or reminder</h2>
     </div>
-  </div>
-  <div class="row">
-    <input
-      class="input"
-      bind:value={input}
-      placeholder="What’s on your mind?"
-      disabled={busy}
-      aria-label="Quick capture"
-    />
-    <button class="btn btn-primary" type="submit" disabled={busy || !input.trim()}>
-      {busy ? "…" : submitLabel}
-    </button>
-  </div>
-  {#if input.trim()}
-    <div class="verdict" aria-live="polite">
-      <div class="verdict-row">
-        {#if verdict === "checking"}
-          <span class="verdict-text">
-            <Icon name="clock" size={13} /> Checking for a time…
-          </span>
-        {:else if verdict === "reminder" && preview}
-          <span class="verdict-text reminder">
-            <Icon name="clock" size={13} /> Reminder · {preview.formatted_due}
-          </span>
-          <button class="text-action" type="button" onclick={quickAddNote} disabled={busy}>
-            Save as note instead
-          </button>
-        {:else if verdict === "note"}
-          <span class="verdict-text">
-            <Icon name="notes" size={13} /> No time found — this will be a note.
-          </span>
-        {:else}
-          <span class="verdict-text">Couldn’t check this one.</span>
-        {/if}
-      </div>
-      {#if verdict === "note"}
-        <p class="verdict-hint">
-          Add a time like “20m” or “14:30” to make it a reminder.
-        </p>
+    <div class="row">
+      <input
+        class="input capture-input"
+        bind:value={input}
+        placeholder="“20m laundry”"
+        disabled={busy}
+        aria-label="Note or reminder"
+      />
+      <button
+        class="btn btn-primary capture-submit"
+        type="submit"
+        disabled={busy || !input.trim()}
+      >
+        {busy ? "…" : submitLabel}
+      </button>
+    </div>
+    <div class="capture-status" role="status" aria-live="polite">
+      {#if input.trim()}
+        <div class="verdict-row">
+          {#if verdict === "checking"}
+            <span class="verdict-text">
+              <Icon name="clock" size={14} /> Checking…
+            </span>
+          {:else if verdict === "reminder" && preview}
+            <span class="verdict-text reminder">
+              <Icon name="clock" size={14} /> Reminder at {preview.formatted_due}
+            </span>
+            <button class="text-action" type="button" onclick={quickAddNote} disabled={busy}>
+              Save as note
+            </button>
+          {:else if verdict === "note"}
+            <span class="verdict-text">
+              <Icon name="notes" size={14} /> No time set. Saves as a note. Try “20m” for a reminder.
+            </span>
+          {:else}
+            <span class="verdict-text">Couldn’t check for a time.</span>
+          {/if}
+        </div>
+      {:else if saved}
+        <div class="saved-row">
+          <span class="saved">{saved}</span>
+          {#if savedUndo}
+            <button class="text-action" type="button" onclick={undoCapture} disabled={busy}>
+              Undo
+            </button>
+          {/if}
+        </div>
+      {:else}
+        <p class="capture-hint">Add a time to set a reminder; anything else is a note.</p>
       {/if}
     </div>
-  {/if}
-  {#if saved}<p class="saved">{saved}</p>{/if}
-  {#if captureFriendly}
-    <Notice
-      title={captureFriendly.title}
-      detail={captureFriendly.detail}
-      raw={captureFriendly.raw}
-    />
-  {/if}
-</form>
+    {#if captureFriendly}
+      <Notice
+        title={captureFriendly.title}
+        detail={captureFriendly.detail}
+        raw={captureFriendly.raw}
+      />
+    {/if}
+  </form>
 
-<section class="metrics">
-  <button class="metric card" type="button" onclick={() => onNavigate("notes")}>
-    <span class="metric-value">{notes.length}</span>
-    <span class="metric-label">notes</span>
-  </button>
-  <button class="metric card" type="button" onclick={() => onNavigate("reminders")}>
-    <span class="metric-value">{reminders.length}</span>
-    <span class="metric-label">reminders</span>
-  </button>
-  <button class="metric card" type="button" onclick={() => onNavigate("settings")}>
-    <span class="metric-value">{loading ? "…" : syncLabel}</span>
-    <span class="metric-label">sync</span>
-  </button>
-</section>
-
-{#if nextReminder}
-  <section class="card next-card">
-    <div class="card-head">
-      <div>
-        <div class="eyebrow">NEXT REMINDER</div>
-        <div class="card-title">Don’t miss it</div>
-      </div>
-      <span class="badge" class:amber={nextReminder.status === "due"}>
-        {nextReminder.status === "due" ? "due" : "scheduled"}
-      </span>
-    </div>
-    <button class="next-reminder" type="button" onclick={() => onNavigate("reminders")}>
-      <span class="clock"><Icon name="clock" size={18} /></span>
-      <span class="next-copy">
-        <span class="next-title">{nextReminder.title}</span>
-        <span class="next-meta">
-          {formatClock(nextReminder.due_at)} · {formatRelative(nextReminder.due_at)}
-        </span>
-      </span>
-      <span class="next-chevron" aria-hidden="true">›</span>
-    </button>
-  </section>
-{:else}
-  <section class="card next-empty">
-    <span class="badge">clear</span>
-    <p>No active reminders. Add one above.</p>
-  </section>
-{/if}
-
-<section class="card live-card" class:offline={liveStale}>
-  <div class="card-head">
-    <div>
-      <div class="eyebrow">LIVE FROM DESKTOP</div>
-      <div class="card-title">{live ? live.device_name : "Desktop offline"}</div>
-    </div>
-    <span class="badge" class:green={live && !liveStale}>
-      {live ? (liveStale ? "stale" : "live") : "not connected"}
-    </span>
-  </div>
-
-  {#if live}
-    {#if live.media.has_media}
-      <div class="live-row">
-        <div class="live-row-copy">
-          <div class="track-title">{live.media.title || "Unknown track"}</div>
-          <div class="track-meta">
-            {live.media.artist || live.media.source_app || "Media"}
-          </div>
-        </div>
-        <button
-          class="control primary compact"
-          type="button"
-          aria-label={live.media.playing ? "Pause desktop media" : "Play desktop media"}
-          onclick={() => command("play_pause")}
-          disabled={liveStale}
-        >
-          <Icon name={live.media.playing ? "pause" : "play"} size={20} />
-        </button>
+  {#if syncNeedsAttention}
+    <section class="sync-banner" class:warn={syncKind !== "local"} aria-live="polite">
+      <div class="sync-copy">
+        <h2 class="sync-title">{syncTitle}</h2>
+        <p class="sync-detail">{syncDetail}</p>
       </div>
       <button
-        class="text-action live-toggle"
+        class="btn btn-ghost sync-action"
         type="button"
-        aria-expanded={liveOpen}
-        onclick={() => (liveOpen = !liveOpen)}
+        onclick={() => onNavigate("settings")}
       >
-        {liveOpen ? "Hide desktop controls" : "More desktop controls"}
+        {syncActionLabel}
       </button>
-      {#if liveOpen}
-        <div class="progress"><span style={`width: ${liveProgress}%`}></span></div>
-        <div class="progress-meta">
-          <span>{formatDuration(livePosition)}</span>
-          <span>{formatDuration(live.media.duration_secs)}</span>
+    </section>
+  {/if}
+
+  <section class="band today-band" aria-label="Today">
+    {#if loading}
+      <section class="next-block" aria-busy="true">
+        <h2 class="section-label">Next reminder</h2>
+        <div class="next-skeleton" aria-hidden="true">
+          <span class="skeleton-line short"></span>
+          <span class="skeleton-line"></span>
         </div>
-        <div class="controls">
+        <span class="sr-only">Loading reminders…</span>
+      </section>
+    {:else if nextReminder}
+      <section class="next-block">
+        <h2 class="section-label">Next reminder</h2>
+        <button
+          class="next-surface"
+          class:due={nextReminder.status === "due"}
+          type="button"
+          onclick={() => onNavigate("reminders")}
+        >
+          <span class="next-icon" class:due={nextReminder.status === "due"}>
+            <Icon name="clock" size={20} />
+          </span>
+          <span class="next-copy">
+            <span class="next-title">{nextReminder.title}</span>
+            <span class="next-meta">
+              {formatClock(nextReminder.due_at)} · {formatRelative(nextReminder.due_at, $now)}
+            </span>
+          </span>
+          {#if nextReminder.status === "due"}
+            <span class="badge amber">overdue</span>
+          {/if}
+          <span class="next-chevron" aria-hidden="true">
+            <Icon name="chevron" size={18} />
+          </span>
+        </button>
+      </section>
+    {:else}
+      <section class="next-block">
+        <h2 class="section-label">Next reminder</h2>
+        <p class="empty-line">Nothing scheduled.</p>
+      </section>
+    {/if}
+
+    <section class="notes-block">
+      <div class="section-head">
+        <h2 class="section-label">Recent notes</h2>
+        <button class="text-action" type="button" onclick={() => onNavigate("notes")}>
+          All notes
+        </button>
+      </div>
+      {#if loading}
+        <div class="skeleton-list" aria-hidden="true">
+          <span class="skeleton-row"></span>
+          <span class="skeleton-row"></span>
+          <span class="skeleton-row"></span>
+        </div>
+        <span class="sr-only">Loading notes…</span>
+      {:else if recentNotes.length === 0}
+        <p class="empty-line">No notes yet.</p>
+      {:else}
+        <ul class="note-list">
+          {#each recentNotes as note (note.id)}
+            <li>
+              <button
+                class="note-link"
+                type="button"
+                onclick={() => onNavigate("notes", note.id)}
+              >
+                <span class="note-text">{firstLine(note.content)}</span>
+                <time>{formatRelative(note.updated_at, $now)}</time>
+                <span class="note-chevron" aria-hidden="true">
+                  <Icon name="chevron" size={18} />
+                </span>
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
+  </section>
+
+  {#if live}
+    <section class="band device-band" aria-label="Desktop">
+      <div class="device-strip">
+        <div class="device-main">
+          <div class="device-top">
+            <h2 class="device-name">{live.device_name}</h2>
+            <span class="status" class:ok={!liveStale} class:warn={liveStale} aria-live="polite">
+              <span class="status-dot" aria-hidden="true"></span>
+              {liveStale ? "offline" : "live"}
+            </span>
+          </div>
+          {#if live.media.has_media}
+            <div class="track-title">{live.media.title || "Unknown track"}</div>
+            <div class="track-meta">
+              {live.media.artist || live.media.source_app || "Media"}
+            </div>
+          {:else}
+            <p class="device-empty">Nothing playing on the desktop.</p>
+          {/if}
+        </div>
+        <div class="device-actions">
+          {#if live.media.has_media}
+            <button
+              class="control compact"
+              type="button"
+              aria-label={live.media.playing ? "Pause desktop media" : "Play desktop media"}
+              onclick={() => command("play_pause")}
+              disabled={liveStale}
+            >
+              <Icon name={live.media.playing ? "pause" : "play"} size={20} />
+            </button>
+          {/if}
           <button
-            class="control"
+            class="control compact"
             type="button"
-            aria-label="Previous track"
-            onclick={() => command("prev")}
-            disabled={liveStale}
+            aria-label={liveOpen ? "Hide desktop controls" : "Show desktop controls"}
+            aria-expanded={liveOpen}
+            aria-controls="desktop-controls"
+            onclick={() => (liveOpen = !liveOpen)}
           >
-            <Icon name="prev" size={20} />
-          </button>
-          <button
-            class="control"
-            type="button"
-            aria-label="Next track"
-            onclick={() => command("next")}
-            disabled={liveStale}
-          >
-            <Icon name="next" size={20} />
+            <Icon name="settings" size={18} />
           </button>
         </div>
+      </div>
+      {#if liveStale && live.media.has_media}
+        <p class="live-hint">
+          Last update {formatElapsed(live.updated_at, $now)}. Controls stay off until the
+          desktop reconnects.
+        </p>
+      {/if}
+      {#if liveFriendly}
+        <Notice
+          title={liveFriendly.title}
+          detail={liveFriendly.detail}
+          raw={liveFriendly.raw}
+        />
+      {/if}
+    </section>
+  {/if}
+
+  {#if liveOpen && live}
+    <div class="controls-layer" use:portal>
+      <div class="sheet-backdrop" aria-hidden="true" onclick={closeControls}></div>
+      <div
+        class="controls-sheet"
+        id="desktop-controls"
+        bind:this={controlsSheet}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="desktop-controls-title"
+      >
+        <div class="sheet-head">
+          <div class="sheet-copy">
+            <div class="sheet-device">{live.device_name}</div>
+            <div class="sheet-track" id="desktop-controls-title">
+              {live.media.has_media ? (live.media.title || "Unknown track") : "Desktop controls"}
+            </div>
+            {#if live.media.has_media}
+              <div class="track-meta">
+                {live.media.artist || live.media.source_app || "Media"}
+              </div>
+            {/if}
+          </div>
+          <button
+            class="control small"
+            bind:this={sheetClose}
+            type="button"
+            aria-label="Close desktop controls"
+            onclick={closeControls}
+          >
+            <Icon name="close" size={18} />
+          </button>
+        </div>
+
+        {#if live.media.has_media}
+          <div
+            class="progress"
+            role="progressbar"
+            aria-label="Playback position"
+            aria-valuemin={0}
+            aria-valuemax={live.media.duration_secs}
+            aria-valuenow={Math.round(livePosition)}
+          >
+            <span style={`width: ${liveProgress}%`}></span>
+          </div>
+          <div class="progress-meta">
+            <span>{formatDuration(livePosition)}</span>
+            <span>{formatDuration(live.media.duration_secs)}</span>
+          </div>
+
+          <div class="controls">
+            <button
+              class="control"
+              type="button"
+              aria-label="Previous track"
+              onclick={() => command("prev")}
+              disabled={liveStale}
+            >
+              <Icon name="prev" size={20} />
+            </button>
+            <button
+              class="control play-main"
+              type="button"
+              aria-label={live.media.playing ? "Pause desktop media" : "Play desktop media"}
+              onclick={() => command("play_pause")}
+              disabled={liveStale}
+            >
+              <Icon name={live.media.playing ? "pause" : "play"} size={22} />
+            </button>
+            <button
+              class="control"
+              type="button"
+              aria-label="Next track"
+              onclick={() => command("next")}
+              disabled={liveStale}
+            >
+              <Icon name="next" size={20} />
+            </button>
+          </div>
+        {:else}
+          <p class="device-empty sheet-empty">Nothing playing on the desktop.</p>
+        {/if}
 
         <div class="volume">
           <button
@@ -434,125 +731,80 @@
             {live.volume.muted ? "muted" : `${live.volume.percent}%`}
           </span>
         </div>
-      {/if}
-    {:else}
-      <p class="live-empty">Nothing playing on the desktop.</p>
-    {/if}
-
-    {#if liveStale}
-      <p class="live-hint">
-        Last update {formatRelative(live.updated_at)}. Commands may fail until the desktop is back.
-      </p>
-    {/if}
-  {:else}
-    <p class="live-hint">
-      Open KuroBar on your desktop. Status appears here when both devices share a relay.
-    </p>
-  {/if}
-
-  {#if liveFriendly}
-    <div class="live-notice">
-      <Notice
-        title={liveFriendly.title}
-        detail={liveFriendly.detail}
-        raw={liveFriendly.raw}
-      />
+        {#if liveStale}
+          <p class="live-hint">
+            Last update {formatElapsed(live.updated_at, $now)}. Controls may not work until
+            the desktop reconnects.
+          </p>
+        {/if}
+      </div>
     </div>
   {/if}
-</section>
-
-<section class="card">
-  <div class="card-head">
-    <div>
-      <div class="eyebrow">RECENT NOTES</div>
-      <div class="card-title">Captured</div>
-    </div>
-    <button class="text-action" type="button" onclick={() => onNavigate("notes")}>
-      View all
-    </button>
-  </div>
-  {#if recentNotes.length === 0}
-    <div class="empty">Nothing captured yet.</div>
-  {:else}
-    <ul class="note-list">
-      {#each recentNotes as note (note.id)}
-        <li>
-          <button class="note-link" type="button" onclick={() => onNavigate("notes")}>
-            <span>{firstLine(note.content)}</span>
-            <time>{formatRelative(note.updated_at)}</time>
-          </button>
-        </li>
-      {/each}
-    </ul>
-  {/if}
-</section>
-
-<section class="card sync-teaser">
-  <div>
-    <div class="eyebrow">SYNC</div>
-    <div class="card-title">
-      {$syncStatus.paired
-        ? $syncStatus.connected
-          ? "Synced with desktop"
-          : "Paired · offline"
-        : "Standalone for now"}
-    </div>
-    <p class="sync-copy">
-      {#if $syncStatus.paired}
-        {$syncStatus.pending_outbox} queued · {$syncStatus.last_sync_at
-          ? `last sync ${formatRelative($syncStatus.last_sync_at)}`
-          : "waiting for first sync"}. The relay sees only ciphertext.
-      {:else}
-        Pair with your desktop to carry notes and reminders between the notch and this
-        app.
-      {/if}
-    </p>
-  </div>
-  <button class="btn btn-ghost sync-action" type="button" onclick={() => onNavigate("settings")}>
-    {$syncStatus.paired ? "Manage" : "Pair"}
-  </button>
-</section>
+</div>
 
 <style>
+  .home {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+  }
+
+  .band {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .device-band {
+    gap: var(--space-2);
+  }
+
   .capture {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--surface-raised);
   }
 
   .capture-head {
     display: flex;
-    gap: 10px;
-    align-items: flex-start;
-  }
-
-  .capture-mark {
-    width: 30px;
-    height: 30px;
-    border-radius: 10px;
-    display: grid;
-    place-items: center;
-    background: rgba(140, 124, 255, 0.14);
-    color: #b9afff;
-    flex: none;
+    flex-direction: column;
+    gap: 4px;
   }
 
   .capture-title {
-    font-size: 0.875rem;
+    margin: 0;
+    font-size: 1.125rem;
     font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+  }
+
+  .capture-status {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
   }
 
   .capture-hint {
+    margin: 0;
     color: var(--muted);
-    font-size: 0.8125rem;
-    line-height: 1.45;
-    margin-top: 2px;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    text-wrap: pretty;
   }
 
-  .verdict {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
+  .capture-input {
+    height: 48px;
+  }
+
+  .capture-submit {
+    min-width: 124px;
+    height: 48px;
+    flex: none;
   }
 
   .verdict-row {
@@ -562,6 +814,7 @@
     gap: 10px;
     flex-wrap: wrap;
     min-width: 0;
+    width: 100%;
   }
 
   .verdict-text {
@@ -570,142 +823,111 @@
     gap: 6px;
     min-width: 0;
     color: var(--muted);
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
     font-weight: 600;
     line-height: 1.4;
   }
 
   .verdict-text.reminder {
-    color: #cfc8ff;
-  }
-
-  .verdict-hint {
-    margin: 0;
-    color: var(--muted);
-    font-size: 0.8125rem;
-    line-height: 1.45;
+    color: var(--signal);
   }
 
   .text-action {
-    align-self: flex-start;
     display: inline-flex;
     align-items: center;
     min-height: 44px;
     border: 0;
     background: transparent;
-    color: #b9afff;
+    color: var(--ink);
     font-size: 0.8125rem;
-    font-weight: 700;
+    font-weight: 600;
     padding: 0;
     cursor: pointer;
+  }
+
+  .text-action:hover:not(:disabled) {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .text-action:disabled {
+    color: var(--muted);
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .saved-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
   }
 
   .saved {
     margin: 0;
     color: var(--green);
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
     font-weight: 600;
   }
 
-  .metrics {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .section-label {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--soft);
+    line-height: 1.35;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: 32px;
+  }
+
+  .section-head .text-action {
+    margin: -6px 0;
+  }
+
+  .next-block {
+    display: flex;
+    flex-direction: column;
     gap: 8px;
   }
 
-  .metric {
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    text-align: left;
-    cursor: pointer;
-    color: var(--ink);
-  }
-
-  .metric-value {
-    font-size: 1.25rem;
-    font-weight: 800;
-    letter-spacing: -0.03em;
-  }
-
-  .metric-label {
-    color: var(--muted);
-    font-size: 0.75rem;
-    font-weight: 600;
-  }
-
-  .card-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 10px;
-  }
-
-  .card-title {
-    font-size: 0.9375rem;
-    font-weight: 700;
-    margin-top: 3px;
-  }
-
-  .next-reminder {
+  .next-surface {
     display: flex;
     align-items: center;
-    gap: 11px;
+    gap: 12px;
     width: 100%;
-    padding: 11px;
-    border-radius: 13px;
-    background: rgba(0, 0, 0, 0.18);
+    padding: 14px;
+    border-radius: var(--radius);
     border: 1px solid var(--line);
+    background: var(--surface);
     color: inherit;
     font: inherit;
     text-align: left;
     cursor: pointer;
   }
 
-  .next-chevron {
-    color: var(--muted);
-    font-size: 1.25rem;
-    line-height: 1;
-    flex: none;
+  .next-surface:hover {
+    background: var(--surface-hover);
+    border-color: var(--line-strong);
   }
 
-  .next-empty {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 13px 16px;
-  }
-
-  .next-empty p {
-    margin: 0;
-    color: var(--muted);
-    font-size: 0.8125rem;
-    line-height: 1.45;
-  }
-
-  .clock {
-    width: 34px;
-    height: 34px;
-    border-radius: 11px;
+  .next-icon {
+    width: 24px;
+    height: 24px;
     display: grid;
     place-items: center;
-    background: rgba(255, 207, 112, 0.1);
-    color: var(--amber);
+    color: var(--muted);
     flex: none;
   }
 
-  .next-title {
-    font-size: 0.875rem;
-    font-weight: 700;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    overflow-wrap: anywhere;
-    line-height: 1.35;
+  .next-icon.due {
+    color: var(--signal);
   }
 
   .next-copy {
@@ -713,137 +935,331 @@
     flex: 1;
   }
 
+  .next-title {
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
   .next-meta {
     display: block;
+    margin-top: 3px;
     color: var(--muted);
     font-size: 0.8125rem;
-    margin-top: 2px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+
+  .next-chevron {
+    display: inline-flex;
+    color: var(--muted);
+    flex: none;
+  }
+
+  .empty-line {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    padding: 4px 0;
+  }
+
+  .next-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .skeleton-line {
+    display: block;
+    height: 11px;
+    width: 62%;
+    border-radius: var(--radius-badge);
+    background: var(--surface-active);
+  }
+
+  .skeleton-line.short {
+    width: 36%;
+  }
+
+  .skeleton-list {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--line);
+  }
+
+  .skeleton-row {
+    display: block;
+    height: 48px;
+    border-bottom: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.025);
+  }
+
+  .notes-block {
+    display: flex;
+    flex-direction: column;
   }
 
   .note-list {
     list-style: none;
     margin: 0;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+    border-top: 1px solid var(--line);
   }
 
   .note-list li {
-    border-radius: 11px;
-    background: rgba(0, 0, 0, 0.16);
-    border: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
   }
 
   .note-link {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 10px;
     width: 100%;
-    min-height: 44px;
-    padding: 9px 11px;
+    min-height: 48px;
+    padding: 0 2px;
     border: 0;
-    border-radius: inherit;
     background: transparent;
     color: var(--ink);
     font: inherit;
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
     text-align: left;
     cursor: pointer;
   }
 
-  .note-link > span {
+  .note-link:hover {
+    background: var(--surface-hover);
+  }
+
+  .note-text {
     min-width: 0;
+    flex: 1;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    line-height: 1.35;
   }
 
   .note-link time {
     color: var(--muted);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     white-space: nowrap;
+    flex: none;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .note-chevron {
+    display: inline-flex;
+    color: var(--muted);
     flex: none;
   }
 
-  .sync-teaser {
+  .device-strip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .device-main {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .device-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .device-name {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--soft);
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--muted);
+    flex: none;
+  }
+
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--muted);
+  }
+
+  .status.ok .status-dot {
+    background: var(--green);
+  }
+
+  .status.warn .status-dot {
+    background: var(--signal);
+  }
+
+  .track-title {
+    margin-top: 3px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.3;
+  }
+
+  .track-meta {
+    color: var(--muted);
+    font-size: 0.8125rem;
+    margin-top: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.35;
+  }
+
+  .device-empty {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  .sheet-empty {
+    margin: 14px 0 0;
+  }
+
+  .device-actions {
+    display: flex;
+    gap: 4px;
+    flex: none;
+  }
+
+  .control {
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-strong);
+    color: var(--ink);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+
+  .control:hover:not(:disabled) {
+    background: var(--surface-hover-strong);
+    border-color: rgba(255, 255, 255, 0.28);
+  }
+
+  .control:disabled {
+    opacity: 1;
+    background: var(--surface);
+    border-color: var(--line);
+    color: var(--muted);
+    cursor: not-allowed;
+  }
+
+  .control.small,
+  .control.compact {
+    width: 44px;
+    height: 44px;
+  }
+
+  .live-hint {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  .controls-layer {
+    position: relative;
+    z-index: 30;
+  }
+
+  .sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: rgba(0, 0, 0, 0.55);
+  }
+
+  .controls-sheet {
+    position: fixed;
+    left: 50%;
+    bottom: calc(71px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 40;
+    width: min(calc(100% - 24px), 536px);
+    padding: 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--surface-strong);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+    overscroll-behavior: contain;
+  }
+
+  .sheet-head {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
   }
 
-  .sync-copy {
-    margin: 5px 0 0;
-    color: var(--muted);
-    font-size: 0.8125rem;
-    line-height: 1.5;
-    max-width: 32ch;
-  }
-
-  .sync-action {
-    height: 44px;
-    padding: 0 14px;
-    font-size: 0.875rem;
-    flex: none;
-  }
-
-  .live-card {
-    margin-bottom: 10px;
-  }
-
-  .live-card.offline {
-    border-color: rgba(255, 207, 112, 0.22);
-  }
-
-  .page-notice {
-    margin-bottom: 10px;
-  }
-
-  .live-notice {
-    margin-top: 11px;
-  }
-
-  .live-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-top: 12px;
-  }
-
-  .live-row-copy {
+  .sheet-copy {
     min-width: 0;
     flex: 1;
   }
 
-  .live-toggle {
-    margin-top: 2px;
+  .sheet-device {
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 600;
   }
 
-  .track-title {
-    font-size: 0.9375rem;
-    font-weight: 700;
-    letter-spacing: -0.01em;
+  .sheet-track {
+    margin-top: 2px;
+    font-size: 1rem;
+    font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  .track-meta {
-    color: var(--muted);
-    font-size: 0.8125rem;
-    margin-top: 2px;
-  }
-
   .progress {
     height: 4px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
-    margin-top: 12px;
+    background: rgba(255, 255, 255, 0.1);
+    margin-top: 14px;
     overflow: hidden;
   }
 
@@ -851,7 +1267,7 @@
     display: block;
     height: 100%;
     border-radius: inherit;
-    background: linear-gradient(90deg, #8c7cff, #31c8ff);
+    background: var(--signal);
     transition: width 0.25s linear;
   }
 
@@ -860,84 +1276,90 @@
     justify-content: space-between;
     color: var(--muted);
     font-size: 0.75rem;
-    margin-top: 5px;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    margin-top: 6px;
   }
 
   .controls {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 14px;
+    gap: 18px;
     margin-top: 10px;
   }
 
-  .control {
-    width: 44px;
-    height: 44px;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    background: var(--surface-strong);
-    color: var(--soft);
-    display: grid;
-    place-items: center;
-    cursor: pointer;
-  }
-
-  .control.primary {
-    width: 54px;
-    height: 54px;
-    background: var(--primary-grad);
-    border-color: transparent;
-    color: #fff;
-    box-shadow: 0 8px 24px rgba(109, 93, 252, 0.35);
-  }
-
-  .control.small {
-    width: 44px;
-    height: 44px;
-  }
-
-  .control.compact {
-    width: 48px;
-    height: 48px;
-    flex: none;
-    box-shadow: 0 8px 24px rgba(101, 85, 230, 0.3);
-  }
-
-  .control:disabled {
-    opacity: 0.45;
+  .play-main {
+    width: 52px;
+    height: 52px;
+    color: var(--signal);
+    border-color: var(--signal-line);
   }
 
   .volume {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-top: 12px;
+    margin-top: 10px;
   }
 
   .volume-range {
     flex: 1;
     height: 44px;
-    accent-color: #8c7cff;
+    accent-color: var(--signal);
   }
 
   .volume-value {
     color: var(--muted);
     font-size: 0.8125rem;
-    min-width: 40px;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    min-width: 44px;
     text-align: right;
   }
 
-  .live-empty {
-    margin: 12px 0 0;
-    color: var(--muted);
-    font-size: 0.8125rem;
+  .sync-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
   }
 
-  .live-hint {
-    margin: 10px 0 0;
+  .sync-banner.warn {
+    border-color: var(--signal-line);
+  }
+
+  .sync-copy {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .sync-title {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .sync-detail {
+    margin: 3px 0 0;
     color: var(--muted);
-    font-size: 0.75rem;
-    line-height: 1.5;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+
+  .sync-action {
+    flex: none;
+  }
+
+  @media (max-width: 340px) {
+    .sync-banner {
+      flex-wrap: wrap;
+    }
   }
 </style>

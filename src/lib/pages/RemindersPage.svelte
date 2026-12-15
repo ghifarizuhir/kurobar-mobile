@@ -130,7 +130,6 @@
 
 <div class="page-head">
   <div>
-    <div class="eyebrow">TIME</div>
     <h1 class="page-title">Reminders</h1>
     <p class="page-desc">{activeCount} active · {scheduled} scheduled</p>
   </div>
@@ -208,7 +207,7 @@
     {#if items.length > 0}
       <section class="group">
         <div class="group-head">
-          <span class="eyebrow">{bucket}</span>
+          <span class="group-label">{bucket}</span>
           <span class="group-count">{items.length}</span>
         </div>
         <div class="reminder-list">
@@ -264,8 +263,8 @@
   }
 
   .permission.blocked {
-    border-color: rgba(255, 207, 112, 0.3);
-    background: rgba(255, 207, 112, 0.06);
+    border-color: var(--signal-line);
+    background: var(--signal-soft);
   }
 
   .permission > div {
@@ -303,13 +302,7 @@
   }
 
   .add-form .input {
-    border: 0;
-    background: transparent;
     height: 44px;
-  }
-
-  .add-form .input:focus {
-    box-shadow: none;
   }
 
   .group {
@@ -323,13 +316,18 @@
     padding: 0 4px 7px;
   }
 
-  .group-head .eyebrow {
-    text-transform: uppercase;
+  .group-label {
+    text-transform: capitalize;
+    color: var(--soft);
+    font-size: 0.8125rem;
+    font-weight: 600;
   }
 
   .group-count {
     color: var(--muted);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
 
   .reminder-list {
@@ -347,7 +345,7 @@
   }
 
   .reminder.due {
-    border-color: rgba(255, 207, 112, 0.28);
+    border-color: var(--signal-line);
   }
 
   .reminder-main {
@@ -364,24 +362,21 @@
   }
 
   .reminder-clock {
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
+    width: 24px;
+    height: 24px;
     display: grid;
     place-items: center;
-    background: rgba(140, 124, 255, 0.12);
-    color: #b9afff;
+    color: var(--muted);
     flex: none;
   }
 
   .reminder-clock.due {
-    background: rgba(255, 207, 112, 0.12);
-    color: var(--amber);
+    color: var(--signal);
   }
 
   .reminder-title {
     font-size: 0.875rem;
-    font-weight: 650;
+    font-weight: 600;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
@@ -393,7 +388,9 @@
 
   .reminder-meta {
     color: var(--muted);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
     margin-top: 2px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -410,7 +407,7 @@
     height: 44px;
     padding: 0 12px;
     font-size: 0.875rem;
-    border-radius: 12px;
+    border-radius: var(--radius-control);
   }
 
   .check {
