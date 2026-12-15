@@ -11,6 +11,7 @@
     crashReports,
     listNotes,
     listReminders,
+    qrScan,
     syncDevices,
     syncNow,
     syncPairCancel,
@@ -18,13 +19,20 @@
     syncRevokeDevice,
     syncUnpair,
   } from "../api";
-  import { formatRelative } from "../format";
+  import { formatRelative, pluralNoun } from "../format";
+  import { pairFromScannedQr } from "../pairingScan";
   import { refreshSyncStatus, syncStatus } from "../sync";
-  import type { CrashReport, DeviceView, JoinStart } from "../types";
+  import type { CrashReport, DeviceView, JoinStart, ScanNotice } from "../types";
   import { humanizeError } from "../errors";
   import { now } from "../clock";
   import Icon from "../components/Icon.svelte";
   import Notice from "../components/Notice.svelte";
+
+  interface Props {
+    autoScan?: boolean;
+    onAutoScanConsumed?: () => void;
+  }
+  let { autoScan = false, onAutoScanConsumed }: Props = $props();
 
   let permission = $state<NotificationPermission>("prompt");
   let noteCount = $state(0);
@@ -37,6 +45,8 @@
   let pairError = $state("");
   let diagnosticsError = $state("");
   let busy = $state(false);
+  let scanning = $state(false);
+  let scanNotice = $state<ScanNotice | null>(null);
 
   let pairingUri = $state("");
   let joinStart = $state<JoinStart | null>(null);
@@ -48,7 +58,9 @@
   let reports = $state<CrashReport[]>([]);
   let diagnosticsMessage = $state("");
 
-  let pageFriendly = $derived(error ? humanizeError(error, "notes") : null);
+  let pageFriendly = $derived(
+    error ? humanizeError(error, "localData") : null
+  );
   let statusFriendly = $derived(
     $syncStatus.error ? humanizeError($syncStatus.error, "sync") : null
   );
@@ -68,7 +80,7 @@
     joinStart ? joinStart.sas.replace(/^(\d{3})(\d{3})$/, "$1 $2") : ""
   );
   let relayHost = $derived(
-    $syncStatus.relay_url?.replace(/^https?:\/\//, "") ?? "relay"
+    $syncStatus.relay_url?.replace(/^https?:\/\//, "") ?? "your server"
   );
   let revoked = $derived(
     ($syncStatus.error ?? "").toLowerCase().includes("revoked")
@@ -78,13 +90,12 @@
   function protectionLabel(value: string | null | undefined): string {
     switch (value) {
       case "android-keystore":
-        return "Android Keystore";
       case "os-keyring":
-        return "OS keyring";
+        return "Protected on this phone";
       case "device-key-file":
-        return "Device key file";
+        return "Stored on this phone";
       case "plaintext-file":
-        return "Plaintext file";
+        return "Not encrypted";
       default:
         return "Unknown";
     }
@@ -118,7 +129,13 @@
   onMount(() => {
     void load();
     void loadReports();
-    void refreshSyncStatus();
+    void (async () => {
+      await refreshSyncStatus();
+      if (autoScan) {
+        onAutoScanConsumed?.();
+        if (!$syncStatus.paired) void scanPairing();
+      }
+    })();
   });
 
   async function loadReports() {
@@ -157,7 +174,7 @@
     const latest = reports[0];
     if (!latest) return;
     diagnosticsMessage = (await copyText(latest.body))
-      ? "Latest crash report copied"
+      ? "Latest report copied"
       : "Clipboard is unavailable";
   }
 
@@ -193,7 +210,7 @@
     notificationMessage = "";
     permission = await requestNotificationPermission();
     if (permission === "granted") {
-      notificationMessage = "Notifications enabled. Reminders can now alert you.";
+      notificationMessage = "Notifications are on. Reminders can now alert you.";
       await refreshSyncStatus();
     }
   }
@@ -216,7 +233,7 @@
     notificationMessage = "";
     try {
       await scheduleTestNotification(10);
-      notificationMessage = "Test notification scheduled in 10 seconds. Close the app to verify.";
+      notificationMessage = "Test notification scheduled. Close the app to see it in 10 seconds.";
       permission = "granted";
     } catch (err) {
       notificationError = err instanceof Error ? err.message : String(err);
@@ -227,7 +244,7 @@
 
   async function pair() {
     const uri = pairingUri.trim();
-    if (!uri || busy) return;
+    if (!uri || busy || scanning) return;
     busy = true;
     pairError = "";
     syncMessage = "";
@@ -238,6 +255,28 @@
       pairError = err instanceof Error ? err.message : String(err);
     } finally {
       busy = false;
+    }
+  }
+
+  async function scanPairing() {
+    if (busy || scanning) return;
+    scanning = true;
+    pairError = "";
+    scanNotice = null;
+    syncMessage = "";
+    try {
+      const result = await pairFromScannedQr(qrScan, syncPairJoin);
+      if (result.kind === "join") {
+        joinStart = result.join;
+        pairingUri = "";
+      } else if (result.kind === "notice") {
+        scanNotice = result.notice;
+      } else if (result.kind === "error") {
+        pairError =
+          result.error instanceof Error ? result.error.message : String(result.error);
+      }
+    } finally {
+      scanning = false;
     }
   }
 
@@ -267,8 +306,8 @@
     }
   }
 
-  async function revoke(device: DeviceView) {
-    if (!window.confirm(`Revoke ${device.name}? It will stop syncing immediately.`)) {
+  async function removeDevice(device: DeviceView) {
+    if (!window.confirm(`Remove ${device.name}? It will stop syncing immediately.`)) {
       return;
     }
     busy = true;
@@ -292,7 +331,7 @@
       devices = [];
       confirmUnpair = false;
       await refreshSyncStatus();
-      syncMessage = "Unpaired. Local notes and reminders are still here. Pair again with a fresh link.";
+      syncMessage = "Unpaired. Your notes and reminders are still on this phone. Pair again with a fresh link.";
     } catch (err) {
       syncError = err instanceof Error ? err.message : String(err);
     } finally {
@@ -301,21 +340,24 @@
   }
 
   function seenLabel(value: string | null, nowMs: number): string {
-    if (!value) return "never seen";
+    if (!value) return "Not seen yet";
     const ts = Math.floor(new Date(value).getTime() / 1000);
-    if (!Number.isFinite(ts)) return "never seen";
-    return `seen ${formatRelative(ts, nowMs)}`;
+    if (!Number.isFinite(ts)) return "Not seen yet";
+    return `Seen ${formatRelative(ts, nowMs)}`;
   }
 
   function deviceLabel(device: DeviceView, nowMs: number): string {
-    return `${device.platform} · ${seenLabel(device.last_seen_at, nowMs)}`;
+    const platform = device.platform
+      ? device.platform[0].toUpperCase() + device.platform.slice(1)
+      : "Device";
+    return `${platform} · ${seenLabel(device.last_seen_at, nowMs)}`;
   }
 </script>
 
 <div class="page-head">
   <div>
     <h1 class="page-title">Settings</h1>
-    <p class="page-desc">This phone, its sync, and what comes next.</p>
+    <p class="page-desc">Manage notifications, sync, and local data.</p>
   </div>
 </div>
 
@@ -342,15 +384,14 @@
 
 {#if $syncStatus.paired && revoked}
   <section class="card section revoked-card">
-    <div class="section-title">This phone was revoked</div>
+    <div class="section-title">This phone was removed</div>
     <p class="section-hint">
-      The desktop removed this device, so new space keys no longer reach it.
-      Local notes and reminders stay. Reset pairing here, then pair again with a
-      fresh link from the desktop.
+      The desktop removed this device. Your notes and reminders stay on this
+      phone. Unpair, then pair again with a fresh link from the desktop.
     </p>
     <div class="actions">
       <button class="btn btn-primary" type="button" onclick={() => (confirmUnpair = true)} disabled={busy}>
-        Reset pairing
+        Unpair phone
       </button>
     </div>
   </section>
@@ -376,8 +417,8 @@
   </div>
   {#if permission === "blocked"}
     <p class="blocked-copy">
-      Android Settings → Apps → KuroBar → Notifications → Allow. Until then
-      reminders only appear while the app is open.
+      Allow notifications in Android Settings → Apps → KuroBar → Notifications.
+      Until then, reminders only appear while the app is open.
     </p>
   {/if}
   <div class="row actions">
@@ -391,7 +432,7 @@
       </button>
     {/if}
     <button class="btn" type="button" onclick={test} disabled={busy}>
-      {busy ? "Scheduling…" : "Test in 10s"}
+      {busy ? "Scheduling…" : "Send test notification"}
     </button>
   </div>
   {#if notifFriendly}
@@ -414,22 +455,22 @@
   <div class="section-head">
     <div>
       <div class="section-title">Local data</div>
-      <div class="section-hint">Stored in SQLite on this device. Sync never uploads plaintext.</div>
+      <div class="section-hint">Your notes and reminders live on this phone. Sync only sends encrypted copies.</div>
     </div>
-    <span class="badge green">on device</span>
+    <span class="badge green">on this phone</span>
   </div>
   <div class="stats">
     <div>
       <div class="stat-value">{noteCount}</div>
-      <div class="stat-label">notes</div>
+      <div class="stat-label">{pluralNoun(noteCount, "note")}</div>
     </div>
     <div>
       <div class="stat-value">{reminderCount}</div>
-      <div class="stat-label">reminders</div>
+      <div class="stat-label">{pluralNoun(reminderCount, "reminder")}</div>
     </div>
     <div>
-      <div class="stat-value small">{$syncStatus.paired ? "E2E" : "local"}</div>
-      <div class="stat-label">sync mode</div>
+      <div class="stat-value small">{$syncStatus.paired ? "Encrypted" : "Local"}</div>
+      <div class="stat-label">sync</div>
     </div>
   </div>
 </section>
@@ -437,13 +478,14 @@
 <section class="card section">
   <div class="section-head">
     <div>
-      <div class="section-title">Devices &amp; sync</div>
+      <div class="section-title">Devices &amp; Sync</div>
       <div class="section-hint">
         {#if $syncStatus.paired}
-          Encrypted through {relayHost}. Notes and reminders follow your notch.
+          Synced privately. Notes and reminders stay up to date across your
+          devices.
         {:else}
-          Pair with your desktop through a self-hosted relay. The relay only sees
-          ciphertext.
+          Pair with your desktop to keep notes and reminders in sync. Everything
+          is encrypted before it leaves this phone.
         {/if}
       </div>
     </div>
@@ -451,7 +493,7 @@
       {#if !$syncStatus.paired}
         not paired
       {:else if $syncStatus.connected}
-        online
+        connected
       {:else}
         offline
       {/if}
@@ -462,11 +504,11 @@
     <div class="stats two">
       <div>
         <div class="stat-value">{$syncStatus.pending_outbox}</div>
-        <div class="stat-label">queued</div>
+        <div class="stat-label">changes waiting</div>
       </div>
       <div>
         <div class="stat-value small">
-          {$syncStatus.last_sync_at ? formatRelative($syncStatus.last_sync_at, $now) : "—"}
+          {$syncStatus.last_sync_at ? formatRelative($syncStatus.last_sync_at, $now) : "Never"}
         </div>
         <div class="stat-label">last sync</div>
       </div>
@@ -474,7 +516,7 @@
 
     <div class="rows">
       <div class="kv">
-        <span>Space</span>
+        <span>Workspace</span>
         <code>{$syncStatus.space_id?.slice(0, 14) ?? "—"}…</code>
       </div>
       <div class="kv">
@@ -482,11 +524,11 @@
         <span>{$syncStatus.device_name ?? "Android"}</span>
       </div>
       <div class="kv">
-        <span>Relay</span>
+        <span>Server</span>
         <code>{relayHost}</code>
       </div>
       <div class="kv">
-        <span>Key storage</span>
+        <span>Encryption key</span>
         <span>{protection}</span>
       </div>
     </div>
@@ -499,7 +541,7 @@
         Refresh devices
       </button>
       <button class="btn btn-ghost danger" type="button" onclick={() => (confirmUnpair = true)} disabled={busy}>
-        Unpair
+        Unpair phone
       </button>
     </div>
 
@@ -511,16 +553,15 @@
       >
         <div class="warning-title">Unpair this phone?</div>
         <p class="warning-body">
-          Local notes and reminders stay, but sync stops immediately. The cursor
-          resets and this phone's device identity rotates. To sync again, create
-          a new pairing link on the desktop.
+          Your notes and reminders stay on this phone, but sync stops
+          immediately. To sync again, create a new pairing link on your desktop.
         </p>
         <div class="actions">
           <button class="btn btn-ghost danger" type="button" onclick={unpair} disabled={busy}>
-            Unpair anyway
+            Unpair phone
           </button>
           <button class="btn" type="button" onclick={() => (confirmUnpair = false)} disabled={busy}>
-            Cancel
+            Keep paired
           </button>
         </div>
       </div>
@@ -564,33 +605,42 @@
               <div class="device-name">
                 {device.name}
                 {#if device.id === $syncStatus.device_id}<span class="badge green">this phone</span>{/if}
-                {#if device.revoked_at}<span class="badge amber">revoked</span>{/if}
+                {#if device.revoked_at}<span class="badge amber">removed</span>{/if}
               </div>
               <div class="device-meta">{deviceLabel(device, $now)}</div>
             </div>
           </div>
           {#if device.id !== $syncStatus.device_id && !device.revoked_at}
-            <button class="btn btn-ghost btn-small" type="button" onclick={() => revoke(device)} disabled={busy}>
-              Revoke
+            <button class="btn btn-ghost btn-small" type="button" onclick={() => removeDevice(device)} disabled={busy}>
+              Remove
             </button>
           {/if}
         </div>
       {/each}
       {#if devices.length === 0 && !devicesError}
-        <div class="empty-line">No devices loaded yet.</div>
+        <div class="empty-line">No devices yet.</div>
       {/if}
     </div>
   {:else if joinStart}
     <div class="pair-wait">
       <div class="sas">{sas}</div>
       <p>
-        Compare this code with the desktop, then tap <strong>Approve device</strong>
+        Compare this code with your desktop, then choose <strong>Approve device</strong>
         there. Pairing expires {formatRelative(Math.floor(new Date(joinStart.expires_at).getTime() / 1000), $now)}.
       </p>
       <button class="btn" type="button" onclick={cancelPair}>Cancel pairing</button>
     </div>
   {:else}
     <div class="pair-form">
+      {#if scanNotice}
+        <Notice
+          title={scanNotice.title}
+          detail={scanNotice.detail}
+          raw={scanNotice.raw}
+          actionLabel={scanNotice.actionLabel}
+          onaction={scanNotice.actionLabel ? scanPairing : undefined}
+        />
+      {/if}
       {#if pairFriendly}
         <Notice
           title={pairFriendly.title}
@@ -598,6 +648,21 @@
           raw={pairFriendly.raw}
         />
       {/if}
+      <button
+        class="btn btn-primary"
+        type="button"
+        onclick={scanPairing}
+        disabled={busy || scanning}
+      >
+        {scanning ? "Opening camera…" : "Scan QR code"}
+      </button>
+      <p class="hint">
+        On the desktop open <strong>Hub → Devices &amp; Sync</strong>, choose
+        <strong>Pair a device</strong>, then scan the QR code shown there.
+      </p>
+      <div class="pair-divider" role="separator" aria-label="Or paste pairing link">
+        <span>Or paste pairing link</span>
+      </div>
       <label class="field" for="pairing-uri">
         <span>Pairing link</span>
         <textarea
@@ -610,16 +675,15 @@
         ></textarea>
       </label>
       <button
-        class="btn btn-primary"
+        class="btn"
         type="button"
         onclick={pair}
-        disabled={busy || !pairingUri.trim()}
+        disabled={busy || scanning || !pairingUri.trim()}
       >
-        {busy ? "Joining…" : "Pair this phone"}
+        {busy ? "Pairing…" : "Pair this phone"}
       </button>
       <p class="hint">
-        On the desktop open <strong>Hub → Devices &amp; Sync</strong>, choose
-        <strong>Pair a device</strong>, and copy the link.
+        If you can’t scan the QR code, copy the pairing link from the desktop instead.
       </p>
     </div>
   {/if}
@@ -638,16 +702,16 @@
   <div class="advanced-body">
     <div class="recovery-list">
       <div class="recovery-item">
-        <strong class="recovery-title">Revoked phone</strong>
-        <span class="recovery-text">New keys stop reaching this device. Only a fresh pairing link from the desktop restores sync.</span>
+        <strong class="recovery-title">Removed phone</strong>
+        <span class="recovery-text">This phone can’t sync anymore. Pair it again with a fresh link from the desktop to restore sync.</span>
       </div>
       <div class="recovery-item">
         <strong class="recovery-title">Unpair</strong>
-        <span class="recovery-text">Local notes and reminders stay; the sync cursor resets and the device identity rotates.</span>
+        <span class="recovery-text">Your notes and reminders stay on this phone. Sync stops until you pair again.</span>
       </div>
       <div class="recovery-item">
-        <strong class="recovery-title">Lost device</strong>
-        <span class="recovery-text">Revoke it on the desktop. The space key rotates so the old phone cannot read new data.</span>
+        <strong class="recovery-title">Lost phone</strong>
+        <span class="recovery-text">Revoke it on the desktop. New data can no longer be read on the old phone.</span>
       </div>
     </div>
 
@@ -657,8 +721,8 @@
       <div>
         <div class="section-title">Crash reports</div>
         <div class="section-hint">
-          Stay on this device. They contain a message, stack, app version, and
-          platform only.
+          Stored only on this phone. They include the error, app version, and
+          platform.
         </div>
       </div>
       <span class="badge" class:amber={reports.length > 0}>{reports.length}</span>
@@ -675,10 +739,10 @@
     {/if}
     <div class="actions">
       <button class="btn" type="button" onclick={copyLatestReport} disabled={reports.length === 0}>
-        Copy latest
+        Copy latest report
       </button>
       <button class="btn btn-ghost danger" type="button" onclick={clearReports} disabled={reports.length === 0}>
-        Clear
+        Clear reports
       </button>
     </div>
     {#if diagFriendly}
@@ -708,10 +772,19 @@
     </div>
   </div>
   <p class="about">
-    Built with Tauri v2, Svelte 5, and the shared KuroBar sync client. Pairing
-    uses X25519 plus a 6-digit SAS; notes and reminders are sealed with
-    XChaCha20-Poly1305 before they reach the relay.
+    KuroBar Mobile keeps your notes and reminders on this phone and syncs them
+    privately with your desktop. Pairing uses a 6-digit verification code, and
+    everything is encrypted before it leaves this phone.
   </p>
+  <details class="tech-details">
+    <summary class="tech-summary">Technical details</summary>
+    <p class="about">
+      Built with Tauri v2, Svelte 5, and the shared KuroBar sync client. Pairing
+      uses X25519 with a 6-digit SAS; notes and reminders are sealed with
+      XChaCha20-Poly1305 before they reach the relay. Keys are stored in Android
+      Keystore when available.
+    </p>
+  </details>
 </section>
 
 <style>
@@ -922,6 +995,23 @@
     margin-top: 14px;
   }
 
+  .pair-divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+
+  .pair-divider::before,
+  .pair-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+
   .pair-input {
     height: auto;
     padding: 10px 12px;
@@ -1050,5 +1140,23 @@
     color: var(--muted);
     font-size: 0.8125rem;
     line-height: 1.55;
+  }
+
+  .tech-details {
+    margin-top: 6px;
+  }
+
+  .tech-summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .tech-details .about {
+    margin-top: 2px;
   }
 </style>

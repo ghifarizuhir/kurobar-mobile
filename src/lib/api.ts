@@ -7,6 +7,7 @@ import type {
   ParsedReminder,
   ReminderItem,
   RemoteStatus,
+  ScanOutcome,
   SyncReport,
   SyncStatus,
 } from "./types";
@@ -65,6 +66,10 @@ export async function syncPairJoin(uri: string): Promise<JoinStart> {
 
 export async function syncPairCancel(): Promise<void> {
   await invoke("sync_pair_cancel");
+}
+
+export async function qrScan(): Promise<ScanOutcome> {
+  return invoke<ScanOutcome>("qr_scan");
 }
 
 export async function syncNow(): Promise<SyncReport> {

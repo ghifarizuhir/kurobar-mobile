@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import Icon from "./Icon.svelte";
+  import kurobarMark from "../assets/kurobar-mark.svg";
   import {
     permissionState,
     requestNotificationPermission,
@@ -128,40 +129,40 @@
   <div class="onboarding-inner">
     <div class="onboarding-top">
       <div class="top-row">
-        <div class="mark" aria-hidden="true"></div>
+        <img class="mark" src={kurobarMark} alt="" width="28" height="28" aria-hidden="true" />
         <button class="skip" type="button" onclick={onDone}>
           Skip
         </button>
       </div>
 
       <h1 id="onboarding-title" bind:this={titleEl} tabindex="-1">
-        Your notch,<br />pocket-sized.
+        Capture now.<br />Continue on desktop.
       </h1>
       <p class="lede">
-        Notes and reminders land here first, then sync to your desktop through
-        your own encrypted relay.
+        Notes and reminders save here first, then sync privately to your
+        desktop.
       </p>
 
       <div class="steps">
         <div class="step">
           <span class="step-icon"><Icon name="notes" size={18} /></span>
           <div>
-            <strong class="step-title">Local-first by default</strong>
-            <p class="step-copy">Everything works offline. The relay only ever sees ciphertext.</p>
+            <strong class="step-title">Works offline</strong>
+            <p class="step-copy">Everything works offline. Your notes and reminders are encrypted before they leave this phone.</p>
           </div>
         </div>
         <div class="step">
           <span class="step-icon"><Icon name="link" size={18} /></span>
           <div>
             <strong class="step-title">Pair with your desktop</strong>
-            <p class="step-copy">Paste a pairing link from Hub → Devices &amp; Sync.</p>
+            <p class="step-copy">Scan the QR code from Hub → Devices &amp; Sync.</p>
           </div>
         </div>
         <div class="step">
           <span class="step-icon"><Icon name="bell" size={18} /></span>
           <div>
-            <strong class="step-title">Reminders that show up</strong>
-            <p class="step-copy">Local notifications can alert you while the app is closed.</p>
+            <strong class="step-title">Reminders that reach you</strong>
+            <p class="step-copy">Notifications can alert you even when the app is closed.</p>
             <div class="permission-area">
               <span
                 class="permission-status"
@@ -208,7 +209,8 @@
         Pair with desktop
       </button>
       <p class="fine">
-        Or tap Skip and pair later from Settings. Nothing is uploaded by default.
+        You can pair later from Settings. Your notes stay on this phone until
+        you do.
       </p>
     </div>
   </div>
@@ -243,11 +245,9 @@
   }
 
   .mark {
-    width: 56px;
-    height: 22px;
-    border-radius: 999px;
-    background: #000000;
-    border: 1px solid var(--mark-border);
+    width: 28px;
+    height: 28px;
+    display: block;
     flex: none;
   }
 

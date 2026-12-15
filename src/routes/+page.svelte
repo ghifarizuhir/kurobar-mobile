@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import Icon from "../lib/components/Icon.svelte";
   import Onboarding from "../lib/components/Onboarding.svelte";
+  import kurobarMark from "../lib/assets/kurobar-mark.svg";
   import HomePage from "../lib/pages/HomePage.svelte";
   import NotesPage from "../lib/pages/NotesPage.svelte";
   import RemindersPage from "../lib/pages/RemindersPage.svelte";
@@ -26,6 +27,7 @@
 
   let active = $state<Tab>("home");
   let showOnboarding = $state(false);
+  let autoScanPairing = $state(false);
   let notesTarget = $state<number | null>(null);
   let syncKind = $derived(syncState($syncStatus));
   let syncLabel = $derived(syncBadgeLabel(syncKind));
@@ -62,6 +64,7 @@
   }
 
   function pairFromOnboarding() {
+    autoScanPairing = true;
     finishOnboarding();
     navigate("settings");
   }
@@ -84,7 +87,7 @@
 <div class="shell">
   <header class="topbar">
     <div class="brand">
-      <span class="brand-mark" aria-hidden="true"></span>
+      <img class="brand-mark" src={kurobarMark} alt="" width="28" height="28" aria-hidden="true" />
       <span>kurobar</span>
     </div>
     <button
@@ -108,7 +111,10 @@
     {:else if active === "reminders"}
       <RemindersPage />
     {:else}
-      <SettingsPage />
+      <SettingsPage
+        autoScan={autoScanPairing}
+        onAutoScanConsumed={() => (autoScanPairing = false)}
+      />
     {/if}
   </main>
 
@@ -163,13 +169,10 @@
     letter-spacing: -0.02em;
   }
 
-  /* The notch: a plain black capsule. No gradient, no glow, no knob. */
   .brand-mark {
-    width: 30px;
-    height: 11px;
-    border-radius: 999px;
-    background: #000000;
-    border: 1px solid var(--mark-border);
+    width: 28px;
+    height: 28px;
+    display: block;
     flex: none;
   }
 
