@@ -21,6 +21,8 @@
     --surface-hover: rgba(255, 255, 255, 0.05);
     --surface-hover-strong: #22262c;
     --surface-active: rgba(255, 255, 255, 0.07);
+    /* Decorative surfaces use low-contrast hairlines; control boundaries that
+       must be identifiable use --control-line (>= 3:1). */
     --line: rgba(255, 255, 255, 0.09);
     --line-strong: rgba(255, 255, 255, 0.18);
     --line-hover: rgba(255, 255, 255, 0.28);
@@ -173,7 +175,7 @@
   :global(.btn-primary:disabled) {
     background: transparent;
     color: var(--muted);
-    border-color: var(--line);
+    border-color: var(--line-strong);
   }
 
   :global(.btn-ghost) {

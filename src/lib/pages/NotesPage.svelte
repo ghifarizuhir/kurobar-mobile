@@ -466,13 +466,13 @@
   }
 
   .confirm {
-    margin-bottom: 10px;
+    margin-bottom: var(--space-3);
     border-color: var(--signal-line);
     background: var(--signal-soft);
   }
 
   .page-notice {
-    margin-bottom: 10px;
+    margin-bottom: var(--space-3);
   }
 
   .confirm-title {
@@ -496,8 +496,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 10px;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
     border-color: var(--signal-line);
     background: var(--signal-soft);
   }
@@ -533,7 +533,7 @@
   }
 
   .search {
-    margin-bottom: 10px;
+    margin-bottom: var(--space-3);
   }
 
   .note-rows {

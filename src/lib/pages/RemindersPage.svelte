@@ -228,7 +228,7 @@
                 <button
                   class="btn btn-ghost small"
                   type="button"
-                  aria-label="Snooze 10 minutes"
+                  aria-label={`Snooze ${reminder.title} by 10 minutes`}
                   onclick={() => snooze(reminder)}
                   disabled={busy}
                 >
@@ -237,7 +237,7 @@
                 <button
                   class="btn btn-ghost small check"
                   type="button"
-                  aria-label="Mark reminder done"
+                  aria-label={`Mark ${reminder.title} done`}
                   onclick={() => done(reminder)}
                   disabled={busy}
                 >
@@ -257,8 +257,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 10px;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
     flex-wrap: wrap;
   }
 
@@ -274,12 +274,12 @@
 
   .page-notice,
   .action-notice {
-    margin-bottom: 10px;
+    margin-bottom: var(--space-3);
   }
 
   .action-notice {
-    margin-top: -4px;
-    margin-bottom: 12px;
+    margin-top: calc(var(--space-1) * -1);
+    margin-bottom: var(--space-3);
   }
 
   .permission-title {
@@ -296,9 +296,9 @@
 
   .add-form {
     display: flex;
-    gap: 8px;
-    margin-bottom: 14px;
-    padding: 10px;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+    padding: var(--space-3);
   }
 
   .add-form .input {
@@ -306,14 +306,14 @@
   }
 
   .group {
-    margin-bottom: 14px;
+    margin-bottom: var(--space-4);
   }
 
   .group-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 4px 7px;
+    padding: 0 var(--space-1) var(--space-2);
   }
 
   .group-label {
@@ -333,19 +333,15 @@
   .reminder-list {
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    gap: var(--space-2);
   }
 
   .reminder {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding: 12px;
-  }
-
-  .reminder.due {
-    border-color: var(--signal-line);
+    gap: var(--space-3);
+    padding: var(--space-3);
   }
 
   .reminder-main {

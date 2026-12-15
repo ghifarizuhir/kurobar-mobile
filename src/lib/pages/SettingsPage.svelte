@@ -83,8 +83,10 @@
         return "OS keyring";
       case "device-key-file":
         return "Device key file";
-      default:
+      case "plaintext-file":
         return "Plaintext file";
+      default:
+        return "Unknown";
     }
   }
 
@@ -714,7 +716,7 @@
 
 <style>
   .section {
-    margin-bottom: 10px;
+    margin-bottom: var(--space-3);
   }
 
   .section-head {
@@ -738,16 +740,16 @@
   }
 
   .actions {
-    margin-top: 13px;
+    margin-top: var(--space-3);
     flex-wrap: wrap;
   }
 
   .page-notice {
-    margin-bottom: 10px;
+    margin-bottom: var(--space-3);
   }
 
   .card-notice {
-    margin-top: 11px;
+    margin-top: var(--space-3);
   }
 
   .blocked-copy {
@@ -865,7 +867,7 @@
     border: 1px solid var(--line);
     background: var(--surface-input);
     border-radius: var(--radius-control);
-    padding: 11px;
+    padding: var(--space-3);
     min-width: 0;
   }
 
@@ -975,10 +977,10 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: var(--space-3);
     border: 1px solid var(--line);
     border-radius: var(--radius-control);
-    padding: 10px 11px;
+    padding: var(--space-3);
     background: var(--surface-input);
   }
 

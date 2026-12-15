@@ -183,7 +183,7 @@
                   {permissionBusy ? "Checking…" : "Check again"}
                 </button>
                 <p class="permission-note">
-                  Blocked. Allow notifications in Android Settings → Apps → KuroBar →
+                  Allow notifications in Android Settings → Apps → KuroBar →
                   Notifications.
                 </p>
               {:else if permission !== "granted"}
@@ -340,11 +340,17 @@
     font-size: 0.8125rem;
     font-weight: 600;
     line-height: 1.4;
+    border-radius: 4px;
     outline: none;
   }
 
   .permission-status:empty {
     display: none;
+  }
+
+  .permission-status:focus {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
   }
 
   .permission-status.enabled {
@@ -389,5 +395,36 @@
     line-height: 1.45;
     text-align: center;
     text-wrap: pretty;
+  }
+
+  @media (max-height: 700px) {
+    .onboarding {
+      padding-top: calc(10px + env(safe-area-inset-top));
+      padding-bottom: calc(10px + env(safe-area-inset-bottom));
+    }
+
+    .top-row {
+      min-height: 40px;
+    }
+
+    h1 {
+      margin: 14px 0 8px;
+      font-size: 1.75rem;
+    }
+
+    .lede {
+      font-size: 0.875rem;
+      line-height: 1.45;
+    }
+
+    .steps {
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .onboarding-bottom {
+      padding-top: 16px;
+      gap: 8px;
+    }
   }
 </style>

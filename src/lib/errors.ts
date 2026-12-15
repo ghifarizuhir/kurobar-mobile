@@ -56,7 +56,7 @@ export function humanizeError(
   if (text.includes("reading 'invoke'") || text.includes("__tauri")) {
     return {
       title: "KuroBar can’t reach the phone’s storage",
-      detail: "Reopen the app. A browser preview has no access to on-device data.",
+      detail: "Reopen the app. Preview mode has no device data.",
       raw,
     };
   }

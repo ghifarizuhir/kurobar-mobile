@@ -40,6 +40,8 @@
   let preview = $state<ParsedReminder | null>(null);
   let previewRequest = 0;
   let liveOpen = $state(false);
+  let captureRawOpen = $state(false);
+  let liveRawOpen = $state(false);
   let lastCommand = $state<{ action: string; options?: { percent?: number } } | null>(null);
   let sheetClose = $state<HTMLButtonElement | null>(null);
   let controlsSheet = $state<HTMLDivElement | null>(null);
@@ -97,7 +99,7 @@
       case "local":
         return "Pair with your desktop";
       case "offline":
-        return "Sync paused";
+        return "Can’t sync right now";
       case "pending":
         return "Changes waiting to sync";
       default:
@@ -110,19 +112,17 @@
       ? formatRelative(status.last_sync_at, $now)
       : "";
     const waiting = status.pending_outbox;
-    const changes = `${waiting} ${waiting === 1 ? "change" : "changes"}`;
     switch (syncKind) {
       case "revoked":
         return "Pair again from Settings to resume sync.";
       case "local":
         return "Notes stay on this phone until paired.";
       case "offline": {
-        const parts = [status.last_sync_at ? `Last synced ${relative}` : "Not synced yet"];
-        if (waiting > 0) parts.push(`${changes} waiting`);
-        return parts.join(" · ");
+        const last = status.last_sync_at ? `synced ${relative}` : "not synced yet";
+        return waiting > 0 ? `${waiting} waiting · ${last}` : `Last ${last}`;
       }
       case "pending":
-        return `${changes} queued on this phone.`;
+        return `${waiting} queued.`;
       default:
         return status.last_sync_at
           ? `Last synced ${relative}.`
@@ -155,6 +155,7 @@
 
   async function command(action: string, options?: { percent?: number }) {
     liveError = "";
+    liveRawOpen = false;
     lastCommand = { action, options };
     try {
       await notchCommand(action, options);
@@ -252,6 +253,7 @@
     if (!value || busy) return;
     busy = true;
     captureError = "";
+    captureRawOpen = false;
     saved = "";
     savedUndo = null;
     try {
@@ -287,6 +289,7 @@
     if (!value || busy) return;
     busy = true;
     captureError = "";
+    captureRawOpen = false;
     saved = "";
     savedUndo = null;
     try {
@@ -308,6 +311,7 @@
     if (!pending || busy) return;
     busy = true;
     captureError = "";
+    captureRawOpen = false;
     try {
       await deleteNote(pending.id);
       saved = "";
@@ -397,7 +401,7 @@
   </div>
 </div>
 
-<div class="home">
+<div class="home" class:has-sync={syncNeedsAttention}>
   {#if loadFriendly}
     <Notice
       title={loadFriendly.title}
@@ -408,7 +412,6 @@
     />
   {/if}
 
-  <div class="capture-zone">
   <form class="capture" onsubmit={capture}>
     <div class="capture-head">
       <h2 class="capture-title">Add a note or reminder</h2>
@@ -434,21 +437,26 @@
         <div class="verdict-row">
           {#if verdict === "checking"}
             <span class="verdict-text">
-              <Icon name="clock" size={14} /> Checking…
+              <Icon name="clock" size={14} />
+              <span class="verdict-copy nowrap">Checking…</span>
             </span>
           {:else if verdict === "reminder" && preview}
             <span class="verdict-text reminder">
-              <Icon name="clock" size={14} /> Reminder at {preview.formatted_due}
+              <Icon name="clock" size={14} />
+              <span class="verdict-copy nowrap">Reminder at {preview.formatted_due}</span>
             </span>
             <button class="text-action" type="button" onclick={quickAddNote} disabled={busy}>
               Save as note
             </button>
           {:else if verdict === "note"}
             <span class="verdict-text">
-              <Icon name="notes" size={14} /> No time set. Saves as a note. Try “20m” for a reminder.
+              <Icon name="notes" size={14} />
+              <span class="verdict-copy">No time set. Saves as a note. Try “20m” for a reminder.</span>
             </span>
           {:else}
-            <span class="verdict-text">Couldn’t check for a time.</span>
+            <span class="verdict-text">
+              <span class="verdict-copy nowrap">Couldn’t check for a time.</span>
+            </span>
           {/if}
         </div>
       {:else if saved}
@@ -465,11 +473,25 @@
       {/if}
     </div>
     {#if captureFriendly}
-      <Notice
-        title={captureFriendly.title}
-        detail={captureFriendly.detail}
-        raw={captureFriendly.raw}
-      />
+      <div class="capture-error" role="alert">
+        <div class="capture-error-head">
+          <span class="capture-error-title">{captureFriendly.title}</span>
+          {#if captureFriendly.raw}
+            <button
+              class="text-action capture-details"
+              type="button"
+              aria-expanded={captureRawOpen}
+              onclick={() => (captureRawOpen = !captureRawOpen)}
+            >
+              {captureRawOpen ? "Hide details" : "Details"}
+            </button>
+          {/if}
+        </div>
+        <span class="capture-error-detail">{captureFriendly.detail}</span>
+        {#if captureRawOpen}
+          <pre class="capture-raw">{captureFriendly.raw}</pre>
+        {/if}
+      </div>
     {/if}
   </form>
 
@@ -493,12 +515,11 @@
       </button>
     </section>
   {/if}
-  </div>
 
   <section class="band today-band" aria-label="Today">
     {#if loading}
       <section class="next-block" aria-busy="true">
-        <h2 class="section-label">Next reminder</h2>
+        <h2 class="section-label">Up next</h2>
         <div class="next-skeleton" aria-hidden="true">
           <span class="skeleton-line short"></span>
           <span class="skeleton-line"></span>
@@ -507,14 +528,13 @@
       </section>
     {:else if nextReminder}
       <section class="next-block">
-        <h2 class="section-label">Next reminder</h2>
+        <h2 class="section-label">Up next</h2>
         <button
           class="next-surface"
-          class:due={nextReminder.status === "due"}
           type="button"
           onclick={() => onNavigate("reminders")}
         >
-          <span class="next-icon" class:due={nextReminder.status === "due"}>
+          <span class="next-icon">
             <Icon name="clock" size={20} />
           </span>
           <span class="next-copy">
@@ -533,7 +553,7 @@
       </section>
     {:else}
       <section class="next-block">
-        <h2 class="section-label">Next reminder</h2>
+        <h2 class="section-label">Up next</h2>
         <p class="empty-line">Nothing scheduled.</p>
       </section>
     {/if}
@@ -590,7 +610,11 @@
           {#if live.media.has_media}
             <div class="track-title">{live.media.title || "Unknown track"}</div>
             <div class="track-meta">
-              {live.media.artist || live.media.source_app || "Media"}
+              {#if liveStale}
+                Updated {formatElapsed(live.updated_at, $now)} · controls off
+              {:else}
+                {live.media.artist || live.media.source_app || "Media"}
+              {/if}
             </div>
           {:else}
             <p class="device-empty">Nothing playing on the desktop.</p>
@@ -621,12 +645,6 @@
           </button>
         </div>
       </div>
-      {#if liveStale && live.media.has_media}
-        <p class="live-hint">
-          Last update {formatElapsed(live.updated_at, $now)}. Controls stay off until the
-          desktop reconnects.
-        </p>
-      {/if}
       {#if liveFriendly && !liveOpen}
         <Notice
           title={liveFriendly.title}
@@ -674,14 +692,31 @@
         </div>
 
         {#if liveFriendly}
-          <div class="sheet-notice">
-            <Notice
-              title={liveFriendly.title}
-              detail={liveFriendly.detail}
-              raw={liveFriendly.raw}
-              actionLabel={liveFriendly.action === "retry" ? "Try again" : undefined}
-              onaction={liveFriendly.action === "retry" ? retryCommand : undefined}
-            />
+          <div class="sheet-error" role="alert">
+            <div class="sheet-error-copy">
+              <span class="sheet-error-title">{liveFriendly.title}</span>
+              {#if liveFriendly.detail}
+                <span class="sheet-error-detail">{liveFriendly.detail}</span>
+              {/if}
+            </div>
+            {#if liveFriendly.action === "retry"}
+              <button class="btn btn-ghost sheet-retry" type="button" onclick={retryCommand}>
+                Try again
+              </button>
+            {/if}
+            {#if liveFriendly.raw}
+              <button
+                class="text-action sheet-details"
+                type="button"
+                aria-expanded={liveRawOpen}
+                onclick={() => (liveRawOpen = !liveRawOpen)}
+              >
+                {liveRawOpen ? "Hide details" : "Details"}
+              </button>
+              {#if liveRawOpen}
+                <pre class="capture-raw sheet-raw">{liveFriendly.raw}</pre>
+              {/if}
+            {/if}
           </div>
         {/if}
 
@@ -777,10 +812,8 @@
     gap: var(--space-8);
   }
 
-  .capture-zone {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
+  .home.has-sync {
+    gap: var(--space-4);
   }
 
   .band {
@@ -796,8 +829,8 @@
   .capture {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 14px;
+    gap: var(--space-2);
+    padding: var(--space-4);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius);
     background: var(--surface-raised);
@@ -841,14 +874,68 @@
     flex: none;
   }
 
+  .capture-error {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--danger-line);
+  }
+
+  .capture-error-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .capture-error-title {
+    flex: 1;
+    min-width: 0;
+    color: var(--red);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .capture-error-detail {
+    color: var(--soft);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+
+  .capture-details {
+    flex: none;
+  }
+
+  .capture-raw {
+    margin: var(--space-1) 0 0;
+    padding: var(--space-2);
+    border-radius: var(--radius-badge);
+    background: var(--surface-input);
+    color: var(--soft);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
   .verdict-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    flex-wrap: wrap;
+    gap: var(--space-2);
+    flex-wrap: nowrap;
     min-width: 0;
     width: 100%;
+  }
+
+  .verdict-row .text-action {
+    flex: none;
   }
 
   .verdict-text {
@@ -856,10 +943,22 @@
     align-items: center;
     gap: 6px;
     min-width: 0;
+    flex: 1 1 auto;
     color: var(--muted);
     font-size: 0.875rem;
     font-weight: 600;
     line-height: 1.4;
+  }
+
+  .verdict-copy {
+    min-width: 0;
+    text-wrap: pretty;
+  }
+
+  .verdict-copy.nowrap {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .verdict-text.reminder {
@@ -869,6 +968,8 @@
   .text-action {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    min-width: 44px;
     min-height: 44px;
     border: 0;
     background: transparent;
@@ -928,15 +1029,15 @@
   .next-block {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--space-2);
   }
 
   .next-surface {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--space-3);
     width: 100%;
-    padding: 14px;
+    padding: var(--space-3);
     border-radius: var(--radius);
     border: 1px solid var(--line);
     background: var(--surface);
@@ -951,10 +1052,6 @@
     border-color: var(--line-strong);
   }
 
-  .next-surface.due {
-    border-color: var(--signal-line);
-  }
-
   .next-icon {
     width: 24px;
     height: 24px;
@@ -962,10 +1059,6 @@
     place-items: center;
     color: var(--muted);
     flex: none;
-  }
-
-  .next-icon.due {
-    color: var(--signal);
   }
 
   .next-copy {
@@ -1063,10 +1156,10 @@
   .note-link {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-2);
     width: 100%;
     min-height: 48px;
-    padding: 0 2px;
+    padding: 0 var(--space-1);
     border: 0;
     background: transparent;
     color: var(--ink);
@@ -1107,8 +1200,8 @@
   .device-strip {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 10px 14px;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--surface);
@@ -1122,7 +1215,7 @@
   .device-top {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     min-width: 0;
   }
 
@@ -1196,7 +1289,7 @@
 
   .device-actions {
     display: flex;
-    gap: 4px;
+    gap: var(--space-1);
     flex: none;
   }
 
@@ -1284,15 +1377,58 @@
     overscroll-behavior: contain;
   }
 
-  .sheet-notice {
-    margin-top: 12px;
+  .sheet-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--danger-line);
+    border-radius: var(--radius-control);
+    background: var(--danger-soft);
+  }
+
+  .sheet-error-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    flex: 1 1 180px;
+  }
+
+  .sheet-error-title {
+    color: var(--red);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .sheet-error-detail {
+    color: var(--soft);
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+
+  .sheet-retry {
+    height: 44px;
+    padding: 0 12px;
+    flex: none;
+  }
+
+  .sheet-details {
+    min-height: 44px;
+  }
+
+  .sheet-raw {
+    flex-basis: 100%;
   }
 
   .sheet-head {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 12px;
+    gap: var(--space-3);
   }
 
   .sheet-copy {
@@ -1345,8 +1481,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 18px;
-    margin-top: 10px;
+    gap: var(--space-4);
+    margin-top: var(--space-3);
   }
 
   .play-main {
@@ -1359,8 +1495,8 @@
   .volume {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin-top: 10px;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
   }
 
   .volume-range {
@@ -1382,8 +1518,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding: 8px 10px 8px 12px;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
     border: 1px solid var(--line);
     border-radius: var(--radius-control);
     background: var(--surface);

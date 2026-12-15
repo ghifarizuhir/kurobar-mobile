@@ -23,7 +23,6 @@
 <div
   class="notice {tone}"
   role={tone === "error" ? "alert" : "status"}
-  aria-live={tone === "error" ? "assertive" : "polite"}
 >
   <div class="notice-body">
     <div class="notice-title">{title}</div>
