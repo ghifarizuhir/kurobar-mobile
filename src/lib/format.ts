@@ -38,6 +38,22 @@ export function dayBucket(
   return "later";
 }
 
+export function plural(
+  count: number,
+  singular: string,
+  pluralForm = `${singular}s`
+): string {
+  return `${count} ${pluralNoun(count, singular, pluralForm)}`;
+}
+
+export function pluralNoun(
+  count: number,
+  singular: string,
+  pluralForm = `${singular}s`
+): string {
+  return count === 1 ? singular : pluralForm;
+}
+
 export function firstLine(text: string, max = 64): string {
   return text.split("\n")[0]?.slice(0, max) || "Untitled";
 }

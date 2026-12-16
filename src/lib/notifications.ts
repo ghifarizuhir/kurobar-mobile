@@ -114,8 +114,8 @@ export async function scheduleTestNotification(seconds = 10): Promise<void> {
   const at = new Date(Date.now() + seconds * 1000);
   sendNotification({
     id: 424242,
-    title: "KuroBar test",
-    body: `Local notification fired after ${seconds} seconds.`,
+    title: "KuroBar test notification",
+    body: "If you can see this, notifications are working.",
     schedule: Schedule.at(at, false, true),
   });
 }

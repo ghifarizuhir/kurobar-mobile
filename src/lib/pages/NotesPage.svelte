@@ -6,11 +6,11 @@
   import Icon from "../components/Icon.svelte";
   import type { NoteItem } from "../types";
   import { addNote, deleteNote, listNotes, updateNote } from "../api";
-  import { firstLine, formatRelative } from "../format";
+  import { firstLine, formatRelative, plural } from "../format";
   import { dataVersion } from "../sync";
   import { now } from "../clock";
   import { clearDraft, isDirty, noteDraft, writeDraft } from "../drafts";
-  import { humanizeError } from "../errors";
+  import { humanizeError, type ErrorContext } from "../errors";
   import Notice from "../components/Notice.svelte";
 
   interface Props {
@@ -32,8 +32,10 @@
   let composing = $state(initial?.composing ?? false);
   let restored = $state(!!initial);
   let error = $state("");
+  let errorContext = $state<ErrorContext>("notes");
   let loading = $state(true);
   let saving = $state(false);
+  let confirmDelete = $state(false);
   let pending = $state<
     null | { kind: "new" } | { kind: "open"; note: NoteItem }
   >(null);
@@ -48,7 +50,9 @@
   let draftPreview = $derived($noteDraft);
   let unsavedDraft = $derived(isDirty(draftPreview));
   let dirty = $derived(editing && text.trim() !== baseline.trim());
-  let friendly = $derived(error ? humanizeError(error, "notes") : null);
+  let friendly = $derived(
+    error ? humanizeError(error, errorContext) : null
+  );
 
   async function load(preserve?: number | null) {
     try {
@@ -70,6 +74,7 @@
         if (selectedId !== null && !notes.some((note) => note.id === selectedId)) {
           selectedId = null;
           composing = true;
+          confirmDelete = false;
         }
       } else {
         selectedId =
@@ -81,6 +86,7 @@
       }
       error = "";
     } catch (err) {
+      errorContext = "notesLoad";
       error = err instanceof Error ? err.message : String(err);
     } finally {
       loading = false;
@@ -122,6 +128,7 @@
     composing = false;
     restored = false;
     pending = null;
+    confirmDelete = false;
     error = "";
     if (pushed) {
       pushed = false;
@@ -140,6 +147,7 @@
       composing = false;
       restored = false;
       pending = null;
+      confirmDelete = false;
       error = "";
     };
     window.addEventListener("popstate", onPop);
@@ -154,6 +162,7 @@
     composing = false;
     restored = false;
     pending = null;
+    confirmDelete = false;
     error = "";
     pushEditorHistory();
   }
@@ -166,6 +175,7 @@
     composing = true;
     restored = false;
     pending = null;
+    confirmDelete = false;
     error = "";
     pushEditorHistory();
   }
@@ -206,6 +216,7 @@
   function discardPending() {
     const action = pending;
     pending = null;
+    confirmDelete = false;
     clearDraft();
     if (action?.kind === "open") beginOpen(action.note);
     else if (action?.kind === "new") beginNew();
@@ -221,6 +232,7 @@
     editing = true;
     restored = true;
     pending = null;
+    confirmDelete = false;
     error = "";
     pushEditorHistory();
   }
@@ -237,10 +249,12 @@
   async function save() {
     const value = text.trim();
     if (!value) {
+      errorContext = "notes";
       error = "Note cannot be empty.";
       return;
     }
     saving = true;
+    errorContext = "notes";
     error = "";
     try {
       if (composing) {
@@ -263,12 +277,19 @@
     }
   }
 
-  async function remove() {
+  function remove() {
     if (!selected) return;
-    if (!confirm("Delete this note?")) return;
+    confirmDelete = true;
+  }
+
+  async function removeConfirmed() {
+    if (!selected) return;
     saving = true;
+    errorContext = "notesDelete";
+    error = "";
     try {
       await deleteNote(selected.id);
+      confirmDelete = false;
       clearDraft();
       closeEditor();
       await load(null);
@@ -283,10 +304,10 @@
 <div class="page-head">
   <div>
     <h1 class="page-title">Notes</h1>
-    <p class="page-desc">{notes.length} saved on this device</p>
+    <p class="page-desc">{plural(notes.length, "note")} on this phone</p>
   </div>
   <button class="btn btn-primary" type="button" onclick={startNew}>
-    <Icon name="plus" size={14} /> New
+    <Icon name="plus" size={14} /> New note
   </button>
 </div>
 
@@ -306,7 +327,11 @@
   <section class="card confirm" aria-live="assertive">
     <div class="confirm-title">Unsaved changes</div>
     <p class="confirm-copy">
-      “{firstLine(text, 48)}” has not been saved yet.
+      {#if pending.kind === "open"}
+        “{firstLine(text, 48)}” hasn’t been saved. Opening “{firstLine(pending.note.content, 48)}” will discard it.
+      {:else}
+        “{firstLine(text, 48)}” hasn’t been saved. Starting a new note will discard it.
+      {/if}
     </p>
     <div class="editor-actions">
       <button class="btn" type="button" onclick={keepEditing} bind:this={keepButton}>
@@ -333,7 +358,7 @@
     <textarea
       class="note-input"
       bind:value={text}
-      placeholder="Write something worth keeping…"
+      placeholder="Write a note…"
       aria-label="Note content"
     ></textarea>
     {#if friendly}
@@ -343,11 +368,28 @@
         raw={friendly.raw}
       />
     {/if}
+    {#if confirmDelete}
+      <section class="confirm delete-confirm" aria-live="assertive">
+        <div class="confirm-title">Delete this note?</div>
+        <p class="confirm-copy">
+          “{firstLine(text, 48)}” will be removed from this phone and any synced
+          devices. This can’t be undone.
+        </p>
+        <div class="editor-actions">
+          <button class="btn btn-ghost danger" type="button" onclick={removeConfirmed} disabled={saving}>
+            Delete note
+          </button>
+          <button class="btn" type="button" onclick={() => (confirmDelete = false)} disabled={saving}>
+            Keep note
+          </button>
+        </div>
+      </section>
+    {/if}
     <div class="editor-actions">
       <button class="btn btn-ghost" type="button" onclick={cancel} disabled={saving}>
         Cancel
       </button>
-      {#if selected && !composing}
+      {#if selected && !composing && !confirmDelete}
         <button class="btn btn-ghost danger" type="button" onclick={remove} disabled={saving}>
           <Icon name="trash" size={15} /> Delete
         </button>
@@ -391,7 +433,9 @@
 
   {#if filtered.length === 0}
     <div class="card empty">
-      {notes.length === 0 ? "No notes yet. Add your first one." : "No matches."}
+      {notes.length === 0
+        ? "No notes yet. Tap New note to start."
+        : "No matches. Try a different search."}
     </div>
   {:else}
     <div class="note-rows">
@@ -490,6 +534,15 @@
   .confirm .editor-actions {
     margin-top: 11px;
     flex-wrap: wrap;
+  }
+
+  .editor > .confirm {
+    margin-bottom: 0;
+  }
+
+  .delete-confirm {
+    border-color: var(--danger-line);
+    background: var(--danger-soft);
   }
 
   .draft {

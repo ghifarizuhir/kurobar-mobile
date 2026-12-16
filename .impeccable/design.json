@@ -1,0 +1,646 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-15T01:46:03Z",
+  "title": "Design System: KuroBar Mobile",
+  "extensions": {
+    "colorMeta": {
+      "notch-black": {
+        "role": "neutral",
+        "displayName": "Notch Black",
+        "canonical": "#08090a",
+        "tonalRamp": [
+          "oklch(15% 0.003 246)",
+          "oklch(27% 0.003 246)",
+          "oklch(39% 0.003 246)",
+          "oklch(51% 0.003 246)",
+          "oklch(63% 0.003 246)",
+          "oklch(75% 0.003 246)",
+          "oklch(85% 0.003 246)",
+          "oklch(95% 0.003 246)"
+        ]
+      },
+      "surface-graphite": {
+        "role": "neutral",
+        "displayName": "Surface Graphite",
+        "canonical": "#111315",
+        "tonalRamp": [
+          "oklch(15% 0.005 248)",
+          "oklch(27% 0.005 248)",
+          "oklch(39% 0.005 248)",
+          "oklch(51% 0.005 248)",
+          "oklch(63% 0.005 248)",
+          "oklch(75% 0.005 248)",
+          "oklch(85% 0.005 248)",
+          "oklch(95% 0.005 248)"
+        ]
+      },
+      "surface-raised": {
+        "role": "neutral",
+        "displayName": "Raised Graphite",
+        "canonical": "#171a1f",
+        "tonalRamp": [
+          "oklch(15% 0.011 261)",
+          "oklch(27% 0.011 261)",
+          "oklch(39% 0.011 261)",
+          "oklch(51% 0.011 261)",
+          "oklch(63% 0.011 261)",
+          "oklch(75% 0.011 261)",
+          "oklch(85% 0.011 261)",
+          "oklch(95% 0.011 261)"
+        ]
+      },
+      "surface-strong": {
+        "role": "neutral",
+        "displayName": "Strong Graphite",
+        "canonical": "#1b1e23",
+        "tonalRamp": [
+          "oklch(15% 0.011 261)",
+          "oklch(27% 0.011 261)",
+          "oklch(39% 0.011 261)",
+          "oklch(51% 0.011 261)",
+          "oklch(63% 0.011 261)",
+          "oklch(75% 0.011 261)",
+          "oklch(85% 0.011 261)",
+          "oklch(95% 0.011 261)"
+        ]
+      },
+      "surface-input": {
+        "role": "neutral",
+        "displayName": "Input Black",
+        "canonical": "#0d0f12",
+        "tonalRamp": [
+          "oklch(15% 0.007 258)",
+          "oklch(27% 0.007 258)",
+          "oklch(39% 0.007 258)",
+          "oklch(51% 0.007 258)",
+          "oklch(63% 0.007 258)",
+          "oklch(75% 0.007 258)",
+          "oklch(85% 0.007 258)",
+          "oklch(95% 0.007 258)"
+        ]
+      },
+      "surface-hover": {
+        "role": "neutral",
+        "displayName": "Hover Veil",
+        "canonical": "rgba(255, 255, 255, 0.05)",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(27% 0.000 90)",
+          "oklch(39% 0.000 90)",
+          "oklch(51% 0.000 90)",
+          "oklch(63% 0.000 90)",
+          "oklch(75% 0.000 90)",
+          "oklch(85% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ]
+      },
+      "surface-hover-strong": {
+        "role": "neutral",
+        "displayName": "Hover Graphite",
+        "canonical": "#22262c",
+        "tonalRamp": [
+          "oklch(15% 0.013 258)",
+          "oklch(27% 0.013 258)",
+          "oklch(39% 0.013 258)",
+          "oklch(51% 0.013 258)",
+          "oklch(63% 0.013 258)",
+          "oklch(75% 0.013 258)",
+          "oklch(85% 0.013 258)",
+          "oklch(95% 0.013 258)"
+        ]
+      },
+      "surface-active": {
+        "role": "neutral",
+        "displayName": "Active Veil",
+        "canonical": "rgba(255, 255, 255, 0.07)",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(27% 0.000 90)",
+          "oklch(39% 0.000 90)",
+          "oklch(51% 0.000 90)",
+          "oklch(63% 0.000 90)",
+          "oklch(75% 0.000 90)",
+          "oklch(85% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ]
+      },
+      "paper-white": {
+        "role": "neutral",
+        "displayName": "Paper White",
+        "canonical": "#f2f4f6",
+        "tonalRamp": [
+          "oklch(15% 0.003 248)",
+          "oklch(27% 0.003 248)",
+          "oklch(39% 0.003 248)",
+          "oklch(51% 0.003 248)",
+          "oklch(63% 0.003 248)",
+          "oklch(75% 0.003 248)",
+          "oklch(85% 0.003 248)",
+          "oklch(95% 0.003 248)"
+        ]
+      },
+      "soft-chalk": {
+        "role": "neutral",
+        "displayName": "Soft Chalk",
+        "canonical": "#c4c9d1",
+        "tonalRamp": [
+          "oklch(15% 0.012 260)",
+          "oklch(27% 0.012 260)",
+          "oklch(39% 0.012 260)",
+          "oklch(51% 0.012 260)",
+          "oklch(63% 0.012 260)",
+          "oklch(75% 0.012 260)",
+          "oklch(85% 0.012 260)",
+          "oklch(95% 0.012 260)"
+        ]
+      },
+      "cool-ash": {
+        "role": "neutral",
+        "displayName": "Cool Ash",
+        "canonical": "#9aa2af",
+        "tonalRamp": [
+          "oklch(15% 0.021 260)",
+          "oklch(27% 0.021 260)",
+          "oklch(39% 0.021 260)",
+          "oklch(51% 0.021 260)",
+          "oklch(63% 0.021 260)",
+          "oklch(75% 0.021 260)",
+          "oklch(85% 0.021 260)",
+          "oklch(95% 0.021 260)"
+        ]
+      },
+      "ink-inverse": {
+        "role": "neutral",
+        "displayName": "Ink Inverse",
+        "canonical": "#0b0c0e",
+        "tonalRamp": [
+          "oklch(15% 0.005 264)",
+          "oklch(27% 0.005 264)",
+          "oklch(39% 0.005 264)",
+          "oklch(51% 0.005 264)",
+          "oklch(63% 0.005 264)",
+          "oklch(75% 0.005 264)",
+          "oklch(85% 0.005 264)",
+          "oklch(95% 0.005 264)"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "rgba(255, 255, 255, 0.09)",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(27% 0.000 90)",
+          "oklch(39% 0.000 90)",
+          "oklch(51% 0.000 90)",
+          "oklch(63% 0.000 90)",
+          "oklch(75% 0.000 90)",
+          "oklch(85% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ]
+      },
+      "hairline-strong": {
+        "role": "neutral",
+        "displayName": "Hairline Strong",
+        "canonical": "rgba(255, 255, 255, 0.18)",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(27% 0.000 90)",
+          "oklch(39% 0.000 90)",
+          "oklch(51% 0.000 90)",
+          "oklch(63% 0.000 90)",
+          "oklch(75% 0.000 90)",
+          "oklch(85% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ]
+      },
+      "hairline-hover": {
+        "role": "neutral",
+        "displayName": "Hairline Hover",
+        "canonical": "rgba(255, 255, 255, 0.28)",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(27% 0.000 90)",
+          "oklch(39% 0.000 90)",
+          "oklch(51% 0.000 90)",
+          "oklch(63% 0.000 90)",
+          "oklch(75% 0.000 90)",
+          "oklch(85% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ]
+      },
+      "control-line": {
+        "role": "neutral",
+        "displayName": "Steel Control Line",
+        "canonical": "#626974",
+        "tonalRamp": [
+          "oklch(15% 0.019 259)",
+          "oklch(27% 0.019 259)",
+          "oklch(39% 0.019 259)",
+          "oklch(51% 0.019 259)",
+          "oklch(63% 0.019 259)",
+          "oklch(75% 0.019 259)",
+          "oklch(85% 0.019 259)",
+          "oklch(95% 0.019 259)"
+        ]
+      },
+      "signal-amber": {
+        "role": "primary",
+        "displayName": "Signal Amber",
+        "canonical": "#ffb454",
+        "tonalRamp": [
+          "oklch(15% 0.141 70)",
+          "oklch(27% 0.141 70)",
+          "oklch(39% 0.141 70)",
+          "oklch(51% 0.141 70)",
+          "oklch(63% 0.141 70)",
+          "oklch(75% 0.141 70)",
+          "oklch(85% 0.141 70)",
+          "oklch(95% 0.141 70)"
+        ]
+      },
+      "signal-soft": {
+        "role": "primary",
+        "displayName": "Signal Amber Mist",
+        "canonical": "rgba(255, 180, 84, 0.11)",
+        "tonalRamp": [
+          "oklch(15% 0.141 70)",
+          "oklch(27% 0.141 70)",
+          "oklch(39% 0.141 70)",
+          "oklch(51% 0.141 70)",
+          "oklch(63% 0.141 70)",
+          "oklch(75% 0.141 70)",
+          "oklch(85% 0.141 70)",
+          "oklch(95% 0.141 70)"
+        ]
+      },
+      "signal-line": {
+        "role": "primary",
+        "displayName": "Signal Amber Line",
+        "canonical": "rgba(255, 180, 84, 0.34)",
+        "tonalRamp": [
+          "oklch(15% 0.141 70)",
+          "oklch(27% 0.141 70)",
+          "oklch(39% 0.141 70)",
+          "oklch(51% 0.141 70)",
+          "oklch(63% 0.141 70)",
+          "oklch(75% 0.141 70)",
+          "oklch(85% 0.141 70)",
+          "oklch(95% 0.141 70)"
+        ]
+      },
+      "focus-halo": {
+        "role": "primary",
+        "displayName": "Signal Halo",
+        "canonical": "rgba(255, 180, 84, 0.16)",
+        "tonalRamp": [
+          "oklch(15% 0.141 70)",
+          "oklch(27% 0.141 70)",
+          "oklch(39% 0.141 70)",
+          "oklch(51% 0.141 70)",
+          "oklch(63% 0.141 70)",
+          "oklch(75% 0.141 70)",
+          "oklch(85% 0.141 70)",
+          "oklch(95% 0.141 70)"
+        ]
+      },
+      "confirm-sage": {
+        "role": "success",
+        "displayName": "Confirm Sage",
+        "canonical": "#8fd7aa",
+        "tonalRamp": [
+          "oklch(15% 0.096 156)",
+          "oklch(27% 0.096 156)",
+          "oklch(39% 0.096 156)",
+          "oklch(51% 0.096 156)",
+          "oklch(63% 0.096 156)",
+          "oklch(75% 0.096 156)",
+          "oklch(85% 0.096 156)",
+          "oklch(95% 0.096 156)"
+        ]
+      },
+      "confirm-soft": {
+        "role": "success",
+        "displayName": "Confirm Sage Mist",
+        "canonical": "rgba(143, 215, 170, 0.1)",
+        "tonalRamp": [
+          "oklch(15% 0.096 156)",
+          "oklch(27% 0.096 156)",
+          "oklch(39% 0.096 156)",
+          "oklch(51% 0.096 156)",
+          "oklch(63% 0.096 156)",
+          "oklch(75% 0.096 156)",
+          "oklch(85% 0.096 156)",
+          "oklch(95% 0.096 156)"
+        ]
+      },
+      "confirm-line": {
+        "role": "success",
+        "displayName": "Confirm Sage Line",
+        "canonical": "rgba(143, 215, 170, 0.3)",
+        "tonalRamp": [
+          "oklch(15% 0.096 156)",
+          "oklch(27% 0.096 156)",
+          "oklch(39% 0.096 156)",
+          "oklch(51% 0.096 156)",
+          "oklch(63% 0.096 156)",
+          "oklch(75% 0.096 156)",
+          "oklch(85% 0.096 156)",
+          "oklch(95% 0.096 156)"
+        ]
+      },
+      "alert-coral": {
+        "role": "danger",
+        "displayName": "Alert Coral",
+        "canonical": "#ff8f8f",
+        "tonalRamp": [
+          "oklch(15% 0.136 21)",
+          "oklch(27% 0.136 21)",
+          "oklch(39% 0.136 21)",
+          "oklch(51% 0.136 21)",
+          "oklch(63% 0.136 21)",
+          "oklch(75% 0.136 21)",
+          "oklch(85% 0.136 21)",
+          "oklch(95% 0.136 21)"
+        ]
+      },
+      "alert-soft": {
+        "role": "danger",
+        "displayName": "Alert Coral Mist",
+        "canonical": "rgba(255, 143, 143, 0.1)",
+        "tonalRamp": [
+          "oklch(15% 0.136 21)",
+          "oklch(27% 0.136 21)",
+          "oklch(39% 0.136 21)",
+          "oklch(51% 0.136 21)",
+          "oklch(63% 0.136 21)",
+          "oklch(75% 0.136 21)",
+          "oklch(85% 0.136 21)",
+          "oklch(95% 0.136 21)"
+        ]
+      },
+      "alert-line": {
+        "role": "danger",
+        "displayName": "Alert Coral Line",
+        "canonical": "rgba(255, 143, 143, 0.32)",
+        "tonalRamp": [
+          "oklch(15% 0.136 21)",
+          "oklch(27% 0.136 21)",
+          "oklch(39% 0.136 21)",
+          "oklch(51% 0.136 21)",
+          "oklch(63% 0.136 21)",
+          "oklch(75% 0.136 21)",
+          "oklch(85% 0.136 21)",
+          "oklch(95% 0.136 21)"
+        ]
+      },
+      "scrim": {
+        "role": "neutral",
+        "displayName": "Night Scrim",
+        "canonical": "rgba(0, 0, 0, 0.55)",
+        "tonalRamp": [
+          "oklch(15% 0.000 0)",
+          "oklch(27% 0.000 0)",
+          "oklch(39% 0.000 0)",
+          "oklch(51% 0.000 0)",
+          "oklch(63% 0.000 0)",
+          "oklch(75% 0.000 0)",
+          "oklch(85% 0.000 0)",
+          "oklch(95% 0.000 0)"
+        ]
+      },
+      "mark-border": {
+        "role": "neutral",
+        "displayName": "Notch Edge",
+        "canonical": "rgba(255, 255, 255, 0.42)",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(27% 0.000 90)",
+          "oklch(39% 0.000 90)",
+          "oklch(51% 0.000 90)",
+          "oklch(63% 0.000 90)",
+          "oklch(75% 0.000 90)",
+          "oklch(85% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Onboarding welcome headline only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page titles: Today, Notes, Reminders, Settings."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card titles such as Add a note or reminder."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Supporting copy, descriptions, list rows, and empty states."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Badges and tab labels; buttons and small actions use nearby sizes."
+      }
+    },
+    "shadows": [
+      {
+        "name": "sheet",
+        "value": "0 18px 48px rgba(0, 0, 0, 0.55)",
+        "purpose": "Structural lift for the desktop-controls bottom sheet only."
+      },
+      {
+        "name": "focus-halo",
+        "value": "0 0 0 3px rgba(255, 180, 84, 0.16)",
+        "purpose": "Focus bloom around active inputs, paired with a Signal Amber border."
+      }
+    ],
+    "motion": [
+      {
+        "name": "disclosure",
+        "value": "transform 160ms ease",
+        "purpose": "Rotate the Advanced disclosure chevron."
+      },
+      {
+        "name": "progress",
+        "value": "width 250ms linear",
+        "purpose": "Playback progress updates in the desktop-controls sheet."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "0.01ms",
+        "purpose": "Global override for transitions and animations under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "shell-max",
+        "value": "560px",
+        "purpose": "Maximum width of the centered app shell."
+      },
+      {
+        "name": "compact-height",
+        "value": "700px",
+        "purpose": "Onboarding tightens spacing below this viewport height."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Paper-white action button for the single primary task on a surface.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Save note</button>",
+      "css": ".ds-btn-primary {\n  height: 44px;\n  padding: 0 14px;\n  border: 1px solid transparent;\n  border-radius: var(--radius-control, 12px);\n  background: var(--primary, #f2f4f6);\n  color: var(--primary-ink, #0b0c0e);\n  font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif;\n  font-size: 0.875rem;\n  font-weight: 600;\n  line-height: 1;\n  white-space: nowrap;\n  cursor: pointer;\n}\n.ds-btn-primary:hover:not(:disabled) { background: #ffffff; }\n.ds-btn-primary:focus-visible { outline: 2px solid var(--signal, #ffb454); outline-offset: 2px; }\n.ds-btn-primary:disabled { background: transparent; color: var(--muted, #9aa2af); border-color: var(--line-strong, rgba(255, 255, 255, 0.18)); cursor: not-allowed; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Transparent bordered action for secondary tasks.",
+      "html": "<button class=\"ds-btn-ghost\" type=\"button\">Sync now</button>",
+      "css": ".ds-btn-ghost {\n  height: 44px;\n  padding: 0 14px;\n  border: 1px solid var(--line-strong, rgba(255, 255, 255, 0.18));\n  border-radius: var(--radius-control, 12px);\n  background: transparent;\n  color: var(--ink, #f2f4f6);\n  font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif;\n  font-size: 0.875rem;\n  font-weight: 600;\n  line-height: 1;\n  white-space: nowrap;\n  cursor: pointer;\n}\n.ds-btn-ghost:hover:not(:disabled) { background: var(--surface-hover, rgba(255, 255, 255, 0.05)); }\n.ds-btn-ghost:focus-visible { outline: 2px solid var(--signal, #ffb454); outline-offset: 2px; }\n.ds-btn-ghost:disabled { background: var(--surface, #111315); color: var(--muted, #9aa2af); border-color: var(--line, rgba(255, 255, 255, 0.09)); cursor: not-allowed; }"
+    },
+    {
+      "name": "Danger Ghost Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Coral-text ghost action for destructive or access-removing actions.",
+      "html": "<button class=\"ds-btn-danger\" type=\"button\">Unpair phone</button>",
+      "css": ".ds-btn-danger {\n  height: 44px;\n  padding: 0 14px;\n  border: 1px solid var(--danger-line, rgba(255, 143, 143, 0.32));\n  border-radius: var(--radius-control, 12px);\n  background: transparent;\n  color: var(--red, #ff8f8f);\n  font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif;\n  font-size: 0.875rem;\n  font-weight: 600;\n  line-height: 1;\n  white-space: nowrap;\n  cursor: pointer;\n}\n.ds-btn-danger:hover:not(:disabled) { background: var(--surface-hover-strong, #22262c); border-color: var(--line-hover, rgba(255, 255, 255, 0.28)); }\n.ds-btn-danger:focus-visible { outline: 2px solid var(--signal, #ffb454); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Recessed 48px field for capture, search, and forms.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"“20m follow up”\" aria-label=\"Note or reminder\" />",
+      "css": ".ds-input {\n  width: 100%;\n  height: 48px;\n  padding: 0 13px;\n  border: 1px solid var(--control-line, #626974);\n  border-radius: var(--radius-control, 12px);\n  background: var(--surface-input, #0d0f12);\n  color: var(--ink, #f2f4f6);\n  font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif;\n  font-size: 1rem;\n  outline: none;\n  box-sizing: border-box;\n}\n.ds-input::placeholder { color: var(--muted, #9aa2af); opacity: 1; }\n.ds-input:focus { border-color: var(--signal, #ffb454); box-shadow: 0 0 0 3px var(--focus-halo, rgba(255, 180, 84, 0.16)); }"
+    },
+    {
+      "name": "Surface Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Default graphite card with a hairline border and 16px radius.",
+      "html": "<div class=\"ds-card\">\n  <div class=\"ds-card-label\">Up next</div>\n  <div class=\"ds-card-title\">Quarterly review notes</div>\n  <div class=\"ds-card-meta\">14:30 · in 20m</div>\n</div>",
+      "css": ".ds-card {\n  padding: 16px;\n  border: 1px solid var(--line, rgba(255, 255, 255, 0.09));\n  border-radius: var(--radius, 16px);\n  background: var(--surface, #111315);\n  color: var(--ink, #f2f4f6);\n  font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif;\n  box-sizing: border-box;\n}\n.ds-card-label { color: var(--soft, #c4c9d1); font-size: 0.8125rem; font-weight: 600; line-height: 1.35; }\n.ds-card-title { margin-top: 6px; font-size: 1rem; font-weight: 600; line-height: 1.3; }\n.ds-card-meta { margin-top: 3px; color: var(--muted, #9aa2af); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "refersTo": "badge-neutral",
+      "description": "Compact 6px-radius status chip; lowercase, bordered, and paired with copy.",
+      "html": "<div class=\"ds-badges\">\n  <span class=\"ds-badge\">on this phone</span>\n  <span class=\"ds-badge ds-badge-success\">enabled</span>\n  <span class=\"ds-badge ds-badge-warning\">overdue</span>\n</div>",
+      "css": ".ds-badges { display: flex; flex-wrap: wrap; gap: 6px; font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif; }\n.ds-badge {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  padding: 3px 7px;\n  border: 1px solid var(--line, rgba(255, 255, 255, 0.09));\n  border-radius: var(--radius-badge, 6px);\n  background: rgba(255, 255, 255, 0.04);\n  color: var(--soft, #c4c9d1);\n  font-size: 0.75rem;\n  font-weight: 600;\n  line-height: 1.35;\n  white-space: nowrap;\n}\n.ds-badge-success { border-color: var(--ok-line, rgba(143, 215, 170, 0.3)); background: var(--ok-soft, rgba(143, 215, 170, 0.1)); color: var(--green, #8fd7aa); }\n.ds-badge-warning { border-color: var(--signal-line, rgba(255, 180, 84, 0.34)); background: var(--signal-soft, rgba(255, 180, 84, 0.11)); color: var(--signal, #ffb454); }"
+    },
+    {
+      "name": "Bottom Navigation",
+      "kind": "nav",
+      "refersTo": "nav-tabbar",
+      "description": "Fixed four-destination tab bar with notch-black base and active veil.",
+      "html": "<nav class=\"ds-tabbar\" aria-label=\"Main navigation\">\n  <button class=\"ds-tab ds-tab-active\" type=\"button\" aria-current=\"page\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 10.8 12 3l9 7.8\"/><path d=\"M5.5 9.5V21h13V9.5\"/></svg><span>Home</span></button>\n  <button class=\"ds-tab\" type=\"button\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"2.5\"/><path d=\"M8 8h8M8 12h8M8 16h5\"/></svg><span>Notes</span></button>\n  <button class=\"ds-tab\" type=\"button\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 6.5-2.5 8.5h17c0-2-2.5-2-2.5-8.5\"/><path d=\"M10 20.5h4\"/></svg><span>Reminders</span></button>\n  <button class=\"ds-tab\" type=\"button\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 7h10M18 7h2M4 12h3M11 12h9M4 17h7M15 17h5\"/><circle cx=\"16\" cy=\"7\" r=\"2\"/><circle cx=\"9\" cy=\"12\" r=\"2\"/><circle cx=\"13\" cy=\"17\" r=\"2\"/></svg><span>Settings</span></button>\n</nav>",
+      "css": ".ds-tabbar {\n  width: 100%;\n  max-width: 360px;\n  display: grid;\n  grid-template-columns: repeat(4, 1fr);\n  gap: 4px;\n  padding: 8px 12px;\n  border-top: 1px solid var(--line, rgba(255, 255, 255, 0.09));\n  background: var(--bg, #08090a);\n  font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif;\n  box-sizing: border-box;\n}\n.ds-tab {\n  height: 54px;\n  border: 0;\n  border-radius: var(--radius-control, 12px);\n  background: transparent;\n  color: var(--muted, #9aa2af);\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 3px;\n  font: inherit;\n  cursor: pointer;\n}\n.ds-tab span { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.01em; }\n.ds-tab:hover { color: var(--soft, #c4c9d1); }\n.ds-tab:focus-visible { outline: 2px solid var(--signal, #ffb454); outline-offset: 2px; }\n.ds-tab-active { background: var(--surface-active, rgba(255, 255, 255, 0.07)); color: var(--ink, #f2f4f6); }"
+    },
+    {
+      "name": "Error Notice",
+      "kind": "custom",
+      "refersTo": "notice-error",
+      "description": "Humanized error card with title, recovery detail, and Details disclosure.",
+      "html": "<div class=\"ds-notice\" role=\"alert\">\n  <div class=\"ds-notice-title\">Couldn’t save this note</div>\n  <p class=\"ds-notice-detail\">Try again. If it keeps happening, open Settings → Advanced for recovery and crash reports.</p>\n  <button class=\"ds-notice-toggle\" type=\"button\" aria-expanded=\"false\">Details</button>\n</div>",
+      "css": ".ds-notice {\n  padding: 11px 13px;\n  border: 1px solid var(--danger-line, rgba(255, 143, 143, 0.32));\n  border-radius: var(--radius, 16px);\n  background: var(--danger-soft, rgba(255, 143, 143, 0.1));\n  font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif;\n  box-sizing: border-box;\n}\n.ds-notice-title { color: var(--red, #ff8f8f); font-size: 0.875rem; font-weight: 700; line-height: 1.35; }\n.ds-notice-detail { margin: 3px 0 0; color: var(--soft, #c4c9d1); font-size: 0.8125rem; line-height: 1.5; }\n.ds-notice-toggle {\n  display: inline-flex;\n  align-items: center;\n  min-height: 44px;\n  margin-top: 1px;\n  padding: 0;\n  border: 0;\n  background: transparent;\n  color: var(--soft, #c4c9d1);\n  font: inherit;\n  font-size: 0.8125rem;\n  font-weight: 700;\n  text-decoration: underline;\n  text-underline-offset: 2px;\n  cursor: pointer;\n}\n.ds-notice-toggle:focus-visible { outline: 2px solid var(--signal, #ffb454); outline-offset: 2px; }"
+    },
+    {
+      "name": "Quick Capture",
+      "kind": "custom",
+      "refersTo": "card-raised",
+      "description": "Raised Home card that turns one line into a note or reminder.",
+      "html": "<div class=\"ds-capture\">\n  <div class=\"ds-capture-title\">Add a note or reminder</div>\n  <div class=\"ds-capture-row\">\n    <input class=\"ds-capture-input\" type=\"text\" placeholder=\"“20m follow up”\" aria-label=\"Note or reminder\" />\n    <button class=\"ds-capture-submit\" type=\"button\">Add reminder</button>\n  </div>\n  <p class=\"ds-capture-hint\">Include a time for a reminder; anything else saves as a note.</p>\n</div>",
+      "css": ".ds-capture {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  padding: 16px;\n  border: 1px solid var(--line-strong, rgba(255, 255, 255, 0.18));\n  border-radius: var(--radius, 16px);\n  background: var(--surface-raised, #171a1f);\n  color: var(--ink, #f2f4f6);\n  font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif;\n  box-sizing: border-box;\n}\n.ds-capture-title { font-size: 1.125rem; font-weight: 700; line-height: 1.3; letter-spacing: -0.015em; }\n.ds-capture-row { display: flex; gap: 8px; align-items: center; }\n.ds-capture-input {\n  flex: 1;\n  min-width: 0;\n  height: 48px;\n  padding: 0 13px;\n  border: 1px solid var(--control-line, #626974);\n  border-radius: var(--radius-control, 12px);\n  background: var(--surface-input, #0d0f12);\n  color: var(--ink, #f2f4f6);\n  font: inherit;\n  font-size: 1rem;\n  outline: none;\n  box-sizing: border-box;\n}\n.ds-capture-input::placeholder { color: var(--muted, #9aa2af); opacity: 1; }\n.ds-capture-input:focus { border-color: var(--signal, #ffb454); box-shadow: 0 0 0 3px var(--focus-halo, rgba(255, 180, 84, 0.16)); }\n.ds-capture-submit {\n  flex: none;\n  min-width: 124px;\n  height: 48px;\n  padding: 0 14px;\n  border: 1px solid transparent;\n  border-radius: var(--radius-control, 12px);\n  background: var(--primary, #f2f4f6);\n  color: var(--primary-ink, #0b0c0e);\n  font: inherit;\n  font-size: 0.875rem;\n  font-weight: 600;\n  cursor: pointer;\n}\n.ds-capture-submit:hover { background: #ffffff; }\n.ds-capture-submit:focus-visible { outline: 2px solid var(--signal, #ffb454); outline-offset: 2px; }\n.ds-capture-hint { margin: 0; color: var(--muted, #9aa2af); font-size: 0.875rem; line-height: 1.4; }"
+    },
+    {
+      "name": "Desktop Controls Sheet",
+      "kind": "custom",
+      "refersTo": "sheet",
+      "description": "Bottom sheet for desktop media control; the only shadowed surface.",
+      "html": "<div class=\"ds-sheet-stage\">\n  <div class=\"ds-sheet\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Desktop controls\">\n    <div class=\"ds-sheet-head\">\n      <div>\n        <div class=\"ds-sheet-device\">ThinkPad X1</div>\n        <div class=\"ds-sheet-track\">Morning Focus</div>\n        <div class=\"ds-sheet-meta\">Lo-fi Instrumentals</div>\n      </div>\n      <button class=\"ds-round ds-round-small\" type=\"button\" aria-label=\"Close desktop controls\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 6l12 12M18 6 6 18\"/></svg></button>\n    </div>\n    <div class=\"ds-progress\"><span style=\"width: 42%\"></span></div>\n    <div class=\"ds-progress-meta\"><span>1:24</span><span>3:20</span></div>\n    <div class=\"ds-controls\">\n      <button class=\"ds-round\" type=\"button\" aria-label=\"Previous track\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 5v14M18 6l-9 6 9 6z\"/></svg></button>\n      <button class=\"ds-round ds-play-main\" type=\"button\" aria-label=\"Pause desktop media\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9 5v14M15 5v14\"/></svg></button>\n      <button class=\"ds-round\" type=\"button\" aria-label=\"Next track\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 5v14M6 6l9 6-9 6z\"/></svg></button>\n    </div>\n    <div class=\"ds-volume\">\n      <button class=\"ds-round ds-round-small\" type=\"button\" aria-label=\"Mute desktop\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 9.5h4l5-4v13l-5-4H4z\"/><path d=\"M16.5 9a4 4 0 0 1 0 6\"/></svg></button>\n      <input class=\"ds-range\" type=\"range\" min=\"0\" max=\"100\" value=\"68\" aria-label=\"Desktop volume\" />\n      <span class=\"ds-volume-value\">68%</span>\n    </div>\n  </div>\n</div>",
+      "css": ".ds-sheet-stage { padding: 24px 16px 0; background: var(--bg, #08090a); display: flex; justify-content: center; font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif; box-sizing: border-box; }\n.ds-sheet {\n  width: 100%;\n  max-width: 360px;\n  padding: 16px;\n  border: 1px solid var(--line-strong, rgba(255, 255, 255, 0.18));\n  border-bottom: 0;\n  border-radius: var(--radius, 16px) var(--radius, 16px) 0 0;\n  background: var(--surface-strong, #1b1e23);\n  color: var(--ink, #f2f4f6);\n  box-shadow: var(--shadow-sheet, 0 18px 48px rgba(0, 0, 0, 0.55));\n  box-sizing: border-box;\n}\n.ds-sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }\n.ds-sheet-device { color: var(--muted, #9aa2af); font-size: 0.75rem; font-weight: 600; }\n.ds-sheet-track { margin-top: 2px; font-size: 1rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.ds-sheet-meta { margin-top: 1px; color: var(--muted, #9aa2af); font-size: 0.8125rem; }\n.ds-round {\n  width: 44px;\n  height: 44px;\n  border: 1px solid var(--line-strong, rgba(255, 255, 255, 0.18));\n  border-radius: 999px;\n  background: var(--surface-strong, #1b1e23);\n  color: var(--ink, #f2f4f6);\n  display: grid;\n  place-items: center;\n  cursor: pointer;\n  flex: none;\n}\n.ds-round:hover { background: var(--surface-hover-strong, #22262c); border-color: var(--line-hover, rgba(255, 255, 255, 0.28)); }\n.ds-round:focus-visible { outline: 2px solid var(--signal, #ffb454); outline-offset: 2px; }\n.ds-round-small { width: 44px; height: 44px; }\n.ds-progress { height: 4px; margin-top: 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }\n.ds-progress span { display: block; height: 100%; border-radius: inherit; background: var(--signal, #ffb454); transition: width 250ms linear; }\n.ds-progress-meta { display: flex; justify-content: space-between; margin-top: 6px; color: var(--muted, #9aa2af); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; font-variant-numeric: tabular-nums; }\n.ds-controls { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 12px; }\n.ds-play-main { width: 52px; height: 52px; color: var(--signal, #ffb454); border-color: var(--signal-line, rgba(255, 180, 84, 0.34)); }\n.ds-volume { display: flex; align-items: center; gap: 8px; margin-top: 12px; }\n.ds-range { flex: 1; height: 44px; accent-color: var(--signal, #ffb454); }\n.ds-volume-value { min-width: 44px; text-align: right; color: var(--muted, #9aa2af); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Quiet Signal",
+    "overview": "KuroBar Mobile is a pocket instrument, not a marketing surface. Its visual world is built from nearly black hardware surfaces, fine hairline rules, and one warm amber lamp that marks what needs attention. The layout is compact and deliberate, with generous 44px touch targets and visible boundaries so that work feels fast rather than dense. The black notch capsule is the brand mark; everything else stays quiet around it.\n\nDepth is tonal. Surfaces step from the app background through graphite cards to raised capture panels, with borders doing the work that shadows usually do. The only structural shadow belongs to the desktop-controls bottom sheet. Color is reserved for state: Signal Amber for attention and active cues, Confirm Sage for successful or enabled states, and Alert Coral for failures and destructive actions.\n\nThe system should feel quiet, exact, and instrument-like. It rejects the old blue-purple gradient language: no glows, no glassmorphism, no decorative color washes. Type is system-native and hierarchy comes from weight and tight tracking; the monospace face is kept for time, counts, volume, and identifiers.",
+    "keyCharacteristics": [
+      "Hardware-black base with stepped graphite surfaces and hairline borders.",
+      "One Signal Amber accent; sage and coral exist only as status colors.",
+      "System sans-serif for reading; monospace for timestamps, counters, volume, and identifiers.",
+      "Rounded 12px controls and 16px cards; 6px badges; pill-shaped notch and circular media controls.",
+      "Flat-by-default surfaces; a single structural sheet shadow.",
+      "Touch-first: 44px minimum targets, 48px inputs, 16px page gutters, safe-area respect.",
+      "Plain sentence-case copy with lowercase status badges and paired icon/text cues."
+    ],
+    "rules": [
+      {
+        "name": "The One Signal Rule",
+        "body": "Signal Amber is the only expressive color. A screen with no amber is normal; amber is never a decorative wash or a second primary action.",
+        "section": "colors"
+      },
+      {
+        "name": "The Solid Surface Rule",
+        "body": "No gradients, glows, glassmorphism, or colored shadows on surfaces or text. Depth comes from surface steps and hairlines.",
+        "section": "colors"
+      },
+      {
+        "name": "The Boundary Rule",
+        "body": "Hairline is for decoration and separation; interactive control boundaries use Hairline Strong, Steel Control Line, or stronger so controls stay identifiable.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tight Tracking Rule",
+        "body": "Large headings tighten (-0.03 to -0.045em); body and labels stay near neutral; mono metadata stays tabular. Do not apply display tracking to body copy.",
+        "section": "typography"
+      },
+      {
+        "name": "The Quiet Weight Rule",
+        "body": "Use weight before color to create hierarchy. Semantic color belongs to status, not to ordinary headings.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Shadow Rule",
+        "body": "Only the desktop-controls sheet casts a shadow. No ambient elevation on cards, buttons, or inputs.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Tonal Step Rule",
+        "body": "To raise a surface, move one step up the graphite ladder and keep the hairline border; do not add a shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do start from Notch Black and step surfaces through Surface Graphite, Raised Graphite, Strong Graphite, and Input Black to show hierarchy.",
+      "Do reserve Signal Amber for one signal at a time: verdict, overdue, sync warning, focus, or playback progress.",
+      "Do keep hairline borders on cards and stronger boundaries on interactive controls; never drop control borders below the 3:1 contrast expectation.",
+      "Do keep touch targets at least 44px, inputs 44–48px, and page gutters 16px inside the 560px shell.",
+      "Do use system sans for reading and monospace with tabular numerals for time, counts, and volume.",
+      "Do keep the notch mark a black capsule with a thin mark-border edge; no glow, gradient, or knob.",
+      "Do pair color with text or an icon so status never relies on color alone.",
+      "Do honor safe-area insets and prefers-reduced-motion.",
+      "Do use 12px radii for controls, 16px for cards, 6px for badges, and pills only for the notch capsule, dots, and circular media controls."
+    ],
+    "donts": [
+      "Don't use blue-purple gradients, glows, glassmorphism, or any gradient on surfaces, text, or the notch.",
+      "Don't add shadows to cards, buttons, or inputs; the desktop-controls sheet is the only shadowed surface.",
+      "Don't use Signal Amber as a decorative wash, as a second primary action, or for ordinary headings.",
+      "Don't introduce accent colors beyond Signal Amber, Confirm Sage, Alert Coral, and the graphite/ink neutrals.",
+      "Don't use custom display, script, or serif fonts; type is system sans plus monospace metadata.",
+      "Don't uppercase buttons, headings, or status badges; keep sentence case for copy and lowercase status badges.",
+      "Don't shrink touch targets below 44px or make inputs rely on a low-contrast border.",
+      "Don't invent nested cards inside cards; use flat inline rows for errors inside the capture card.",
+      "Don't add entrance animations, parallax, or stagger to app screens."
+    ]
+  }
+}

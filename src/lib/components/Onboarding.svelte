@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import Icon from "./Icon.svelte";
+  import VectorBot from "./VectorBot.svelte";
   import kurobarMark from "../assets/kurobar-mark.svg";
   import {
     permissionState,
@@ -129,10 +130,18 @@
   <div class="onboarding-inner">
     <div class="onboarding-top">
       <div class="top-row">
-        <img class="mark" src={kurobarMark} alt="" width="28" height="28" aria-hidden="true" />
+        <div class="brand-lockup">
+          <img class="mark" src={kurobarMark} alt="" width="24" height="24" aria-hidden="true" />
+          <span class="wordmark">kurobar</span>
+        </div>
         <button class="skip" type="button" onclick={onDone}>
           Skip
         </button>
+      </div>
+
+      <div class="hero-stage">
+        <VectorBot size={92} />
+        <div class="hero-shadow" aria-hidden="true"></div>
       </div>
 
       <h1 id="onboarding-title" bind:this={titleEl} tabindex="-1">
@@ -225,7 +234,7 @@
     justify-content: center;
     padding: calc(16px + env(safe-area-inset-top)) 20px
       calc(16px + env(safe-area-inset-bottom));
-    background: var(--bg);
+    background: var(--surface);
     overflow-y: auto;
   }
 
@@ -244,11 +253,39 @@
     min-height: 44px;
   }
 
+  .brand-lockup {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
   .mark {
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
     display: block;
     flex: none;
+  }
+
+  .wordmark {
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+  }
+
+  .hero-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-top: 20px;
+  }
+
+  .hero-shadow {
+    width: 76px;
+    height: 8px;
+    margin-top: 8px;
+    border-radius: 999px;
+    background: rgba(17, 17, 17, 0.08);
   }
 
   .skip {
@@ -271,44 +308,51 @@
   }
 
   h1 {
-    margin: 28px 0 10px;
-    font-size: 1.875rem;
-    line-height: 1.02;
-    letter-spacing: -0.045em;
-    font-weight: 700;
+    margin: 18px 0 8px;
+    font-size: 1.75rem;
+    line-height: 1.08;
+    letter-spacing: -0.04em;
+    font-weight: 800;
+    text-align: center;
     text-wrap: balance;
     outline: none;
   }
 
   .lede {
-    margin: 0;
-    color: var(--soft);
-    font-size: 0.9375rem;
-    line-height: 1.5;
+    margin: 0 auto;
+    color: var(--muted);
+    font-size: 0.875rem;
+    line-height: 1.45;
     max-width: 34ch;
+    text-align: center;
     text-wrap: pretty;
   }
 
   .steps {
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    margin: 28px 0 0;
+    gap: 10px;
+    margin: 22px 0 0;
   }
 
   .step {
     display: flex;
     align-items: flex-start;
     gap: 12px;
+    padding: 12px 14px;
+    border-radius: 18px;
+    background: var(--bg);
   }
 
   .step-icon {
-    width: 20px;
-    height: 20px;
-    margin-top: 1px;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface);
     display: grid;
     place-items: center;
-    color: var(--muted);
+    color: var(--ink);
     flex: none;
   }
 

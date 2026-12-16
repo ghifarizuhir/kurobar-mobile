@@ -6,52 +6,49 @@
 
 <style>
   :global(:root) {
-    color-scheme: dark;
+    color-scheme: light;
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    background: #08090a;
-    color: #f2f4f6;
+    background: #f5f5f7;
+    color: #111111;
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
-    --bg: #08090a;
-    --surface: #111315;
-    --surface-raised: #171a1f;
-    --surface-strong: #1b1e23;
-    --surface-input: #0d0f12;
-    --surface-hover: rgba(255, 255, 255, 0.05);
-    --surface-hover-strong: #22262c;
-    --surface-active: rgba(255, 255, 255, 0.07);
-    /* Decorative surfaces use low-contrast hairlines; control boundaries that
-       must be identifiable use --control-line (>= 3:1). */
-    --line: rgba(255, 255, 255, 0.09);
-    --line-strong: rgba(255, 255, 255, 0.18);
-    --line-hover: rgba(255, 255, 255, 0.28);
-    --skeleton: rgba(255, 255, 255, 0.025);
-    --mark-border: rgba(255, 255, 255, 0.42);
-    --backdrop: rgba(0, 0, 0, 0.55);
-    --shadow-sheet: 0 18px 48px rgba(0, 0, 0, 0.55);
-    --focus-halo: rgba(255, 180, 84, 0.16);
-    --tabbar-height: calc(71px + env(safe-area-inset-bottom));
-    --control-line: #626974;
-    --ink: #f2f4f6;
-    --muted: #9aa2af;
-    --soft: #c4c9d1;
-    --signal: #ffb454;
-    --accent: var(--signal);
-    --signal-soft: rgba(255, 180, 84, 0.11);
-    --signal-line: rgba(255, 180, 84, 0.34);
-    --green: #8fd7aa;
-    --ok-soft: rgba(143, 215, 170, 0.1);
-    --ok-line: rgba(143, 215, 170, 0.3);
-    --amber: var(--signal);
-    --red: #ff8f8f;
-    --danger-soft: rgba(255, 143, 143, 0.1);
-    --danger-line: rgba(255, 143, 143, 0.32);
-    --primary: var(--ink);
-    --primary-ink: #0b0c0e;
-    --radius: 16px;
-    --radius-control: 12px;
-    --radius-badge: 6px;
+    --bg: #f5f5f7;
+    --surface: #ffffff;
+    --surface-raised: #ffffff;
+    --surface-strong: #ebecef;
+    --surface-input: #f5f5f7;
+    --surface-hover: rgba(17, 17, 17, 0.04);
+    --surface-hover-strong: #e4e4e7;
+    --surface-active: #111111;
+    --line: #e5e7eb;
+    --line-strong: #d4d4d8;
+    --line-hover: #a1a1aa;
+    --skeleton: rgba(17, 17, 17, 0.04);
+    --backdrop: rgba(17, 17, 17, 0.35);
+    --shadow-sheet: 0 18px 48px rgba(0, 0, 0, 0.16);
+    --focus-halo: rgba(17, 17, 17, 0.12);
+    --tabbar-height: calc(78px + env(safe-area-inset-bottom));
+    --control-line: #d4d4d8;
+    --ink: #111111;
+    --muted: #71717a;
+    --soft: #52525b;
+    --signal: #b45309;
+    --accent: #f59e0b;
+    --signal-soft: #fef3c7;
+    --signal-line: #f59e0b;
+    --green: #047857;
+    --ok-soft: #ecfdf5;
+    --ok-line: #a7f3d0;
+    --amber: #f59e0b;
+    --red: #dc2626;
+    --danger-soft: #fef2f2;
+    --danger-line: #fecaca;
+    --primary: #111111;
+    --primary-ink: #ffffff;
+    --radius: 22px;
+    --radius-control: 999px;
+    --radius-badge: 999px;
     --space-1: 4px;
     --space-2: 8px;
     --space-3: 12px;
@@ -61,9 +58,9 @@
     --space-7: 28px;
     --space-8: 32px;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-    accent-color: var(--signal);
-    caret-color: var(--signal);
-    scrollbar-color: #2a2e35 var(--bg);
+    accent-color: var(--ink);
+    caret-color: var(--ink);
+    scrollbar-color: #d4d4d8 var(--bg);
   }
 
   :global(*) {
@@ -82,8 +79,8 @@
   }
 
   :global(::selection) {
-    background: rgba(255, 180, 84, 0.28);
-    color: var(--ink);
+    background: #111111;
+    color: #ffffff;
   }
 
   :global(button),
@@ -100,7 +97,7 @@
   :global(input:focus-visible),
   :global(textarea:focus-visible),
   :global(summary:focus-visible) {
-    outline: 2px solid var(--signal);
+    outline: 2px solid var(--ink);
     outline-offset: 2px;
   }
 
@@ -168,14 +165,14 @@
   }
 
   :global(.btn-primary:hover:not(:disabled)) {
-    background: #ffffff;
+    background: #27272a;
     border-color: transparent;
   }
 
   :global(.btn-primary:disabled) {
-    background: transparent;
-    color: var(--muted);
-    border-color: var(--line-strong);
+    background: #e4e4e7;
+    color: #a1a1aa;
+    border-color: transparent;
   }
 
   :global(.btn-ghost) {
@@ -204,18 +201,18 @@
 
   :global(.input) {
     width: 100%;
-    height: 48px;
+    height: 46px;
     border-radius: var(--radius-control);
     border: 1px solid var(--control-line);
     background: var(--surface-input);
     color: var(--ink);
-    padding: 0 13px;
+    padding: 0 16px;
     font-size: 1rem;
     outline: none;
   }
 
   :global(.input:focus) {
-    border-color: var(--signal);
+    border-color: var(--ink);
     box-shadow: 0 0 0 3px var(--focus-halo);
   }
 
@@ -245,10 +242,10 @@
     align-items: center;
     gap: 5px;
     border: 1px solid var(--line);
-    background: rgba(255, 255, 255, 0.04);
+    background: var(--surface-strong);
     color: var(--soft);
     border-radius: var(--radius-badge);
-    padding: 3px 7px;
+    padding: 3px 9px;
     font-size: 0.75rem;
     font-weight: 600;
     white-space: nowrap;

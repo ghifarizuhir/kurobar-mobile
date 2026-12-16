@@ -2,7 +2,7 @@
   import Icon from "../components/Icon.svelte";
   import type { ReminderItem } from "../types";
   import { addReminder, dismissReminder, listReminders, snoozeReminder } from "../api";
-  import { dayBucket, formatClock, formatRelative } from "../format";
+  import { dayBucket, formatClock, formatRelative, plural } from "../format";
   import {
     permissionState,
     requestNotificationPermission,
@@ -11,7 +11,7 @@
   } from "../notifications";
   import { dataVersion } from "../sync";
   import { now } from "../clock";
-  import { humanizeError } from "../errors";
+  import { humanizeError, type ErrorContext } from "../errors";
   import Notice from "../components/Notice.svelte";
 
   let reminders = $state<ReminderItem[]>([]);
@@ -19,14 +19,17 @@
   let busy = $state(false);
   let error = $state("");
   let actionError = $state("");
+  let actionContext = $state<ErrorContext>("reminders");
   let loading = $state(true);
   let permission = $state<NotificationPermission>("prompt");
   let scheduled = $state(0);
   let checking = $state(false);
 
-  let loadFriendly = $derived(error ? humanizeError(error, "reminders") : null);
+  let loadFriendly = $derived(
+    error ? humanizeError(error, "remindersLoad") : null
+  );
   let actionFriendly = $derived(
-    actionError ? humanizeError(actionError, "reminders") : null
+    actionError ? humanizeError(actionError, actionContext) : null
   );
 
   let groups = $derived.by(() => {
@@ -79,6 +82,7 @@
       input = "";
       await load();
     } catch (err) {
+      actionContext = "reminderAdd";
       actionError = err instanceof Error ? err.message : String(err);
     } finally {
       busy = false;
@@ -92,6 +96,7 @@
       await snoozeReminder(reminder.id);
       await load();
     } catch (err) {
+      actionContext = "reminders";
       actionError = err instanceof Error ? err.message : String(err);
     } finally {
       busy = false;
@@ -105,6 +110,7 @@
       await dismissReminder(reminder.id);
       await load();
     } catch (err) {
+      actionContext = "reminders";
       actionError = err instanceof Error ? err.message : String(err);
     } finally {
       busy = false;
@@ -131,11 +137,17 @@
 <div class="page-head">
   <div>
     <h1 class="page-title">Reminders</h1>
-    <p class="page-desc">{activeCount} active · {scheduled} scheduled</p>
+    <p class="page-desc">
+      {activeCount === 0
+        ? "No reminders yet"
+        : permission === "granted"
+          ? `${plural(activeCount, "reminder")} · ${scheduled} scheduled`
+          : `${plural(activeCount, "reminder")} · notifications off`}
+    </p>
   </div>
-  <span class="badge" class:amber={groups.overdue.length > 0}>
-    {groups.overdue.length > 0 ? `${groups.overdue.length} overdue` : "on track"}
-  </span>
+  {#if groups.overdue.length > 0}
+    <span class="badge amber">{groups.overdue.length} overdue</span>
+  {/if}
 </div>
 
 {#if loadFriendly}
@@ -154,10 +166,10 @@
   <div class="card permission">
     <div>
       <div class="permission-title">Notifications are off</div>
-      <p>Enable them so reminders can alert you when the app is closed.</p>
+      <p>Turn them on so reminders can reach you when the app is closed.</p>
     </div>
     <button class="btn btn-primary" type="button" onclick={enableNotifications}>
-      Enable
+      Enable notifications
     </button>
   </div>
 {:else if permission === "blocked"}
@@ -165,8 +177,8 @@
     <div>
       <div class="permission-title">Notifications are blocked</div>
       <p>
-        Allow them in Android Settings → Apps → KuroBar → Notifications. Until
-        then reminders only appear while the app is open.
+        Allow notifications in Android Settings → Apps → KuroBar → Notifications.
+        Until then, reminders only appear while the app is open.
       </p>
     </div>
     <button class="btn" type="button" onclick={checkNotifications} disabled={checking}>
@@ -179,12 +191,12 @@
   <input
     class="input"
     bind:value={input}
-    placeholder={'“20m laundry” or “14:30 call Alex”'}
+    placeholder={'“20m follow up”'}
     disabled={busy}
     aria-label="New reminder"
   />
   <button class="btn btn-primary" type="submit" disabled={busy || !input.trim()}>
-    {busy ? "…" : "Add"}
+    {busy ? "Adding…" : "Add reminder"}
   </button>
 </form>
 
@@ -201,7 +213,7 @@
 {#if loading}
   <div class="empty">Loading reminders…</div>
 {:else if activeCount === 0}
-  <div class="card empty">Nothing scheduled. Add a time and a title above.</div>
+  <div class="card empty">No reminders yet. Add a time and a title above.</div>
 {:else}
   {#each Object.entries(groups) as [bucket, items] (bucket)}
     {#if items.length > 0}
@@ -232,7 +244,7 @@
                   onclick={() => snooze(reminder)}
                   disabled={busy}
                 >
-                  10m
+                  Snooze 10m
                 </button>
                 <button
                   class="btn btn-ghost small check"

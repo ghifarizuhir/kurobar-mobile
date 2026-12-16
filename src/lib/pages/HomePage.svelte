@@ -1,6 +1,7 @@
 <script lang="ts">
   import { get } from "svelte/store";
   import Icon from "../components/Icon.svelte";
+  import VectorBot from "../components/VectorBot.svelte";
   import type { NoteItem, ParsedReminder, ReminderItem } from "../types";
   import {
     addNote,
@@ -11,7 +12,7 @@
     notchCommand,
     previewReminder,
   } from "../api";
-  import { firstLine, formatClock, formatRelative } from "../format";
+  import { firstLine, formatClock, formatRelative, plural } from "../format";
   import { now } from "../clock";
   import { resyncReminders } from "../notifications";
   import { dataVersion, syncState, syncStatus } from "../sync";
@@ -46,11 +47,13 @@
   let sheetClose = $state<HTMLButtonElement | null>(null);
   let controlsSheet = $state<HTMLDivElement | null>(null);
 
-  let loadFriendly = $derived(loadError ? humanizeError(loadError, "notes") : null);
+  let loadFriendly = $derived(loadError ? humanizeError(loadError, "home") : null);
   let captureFriendly = $derived(
     captureError ? humanizeError(captureError, "capture") : null
   );
-  let liveFriendly = $derived(liveError ? humanizeError(liveError, "sync") : null);
+  let liveFriendly = $derived(
+    liveError ? humanizeError(liveError, "controls") : null
+  );
 
   let nextReminder = $derived(
     reminders
@@ -95,13 +98,13 @@
   let syncTitle = $derived.by(() => {
     switch (syncKind) {
       case "revoked":
-        return "Pairing removed";
+        return "This phone was removed";
       case "local":
         return "Pair with your desktop";
       case "offline":
         return "Can’t sync right now";
       case "pending":
-        return "Changes waiting to sync";
+        return "Syncing changes";
       default:
         return "Synced with desktop";
     }
@@ -112,24 +115,33 @@
       ? formatRelative(status.last_sync_at, $now)
       : "";
     const waiting = status.pending_outbox;
+    const last = status.last_sync_at
+      ? `Last synced ${relative}.`
+      : "Not synced yet.";
     switch (syncKind) {
       case "revoked":
         return "Pair again from Settings to resume sync.";
       case "local":
-        return "Notes stay on this phone until paired.";
-      case "offline": {
-        const last = status.last_sync_at ? `synced ${relative}` : "not synced yet";
-        return waiting > 0 ? `${waiting} waiting · ${last}` : `Last ${last}`;
-      }
+        return "Notes and reminders stay on this phone until you pair.";
+      case "offline":
+        return waiting > 0
+          ? `${plural(waiting, "change")} waiting. ${last}`
+          : last;
       case "pending":
-        return `${waiting} queued.`;
+        return `${plural(waiting, "change")} waiting.`;
       default:
         return status.last_sync_at
           ? `Last synced ${relative}.`
           : "Connected. Nothing waiting.";
     }
   });
-  let syncActionLabel = $derived(syncKind === "local" ? "Pair" : "Sync settings");
+  let syncActionLabel = $derived(
+    syncKind === "local"
+      ? "Pair"
+      : syncKind === "revoked"
+        ? "Pair again"
+        : "Sync settings"
+  );
 
   function formatDuration(seconds: number): string {
     const total = Math.max(0, Math.floor(seconds));
@@ -236,7 +248,17 @@
   });
 
   let submitLabel = $derived(
-    verdict === "reminder" ? "Add reminder" : verdict === "note" ? "Add note" : "Add"
+    busy
+      ? "Saving…"
+      : verdict === "checking"
+        ? "Checking…"
+        : verdict === "reminder"
+          ? "Add reminder"
+          : verdict === "note"
+            ? "Add note"
+            : input.trim()
+              ? "Try again"
+              : "Add"
   );
 
   function isParserMessage(message: string): boolean {
@@ -274,7 +296,7 @@
       await addReminder(value);
       input = "";
       clearCaptureDraft();
-      saved = `Reminder saved for ${parsed.formatted_due}`;
+      saved = `Reminder set for ${parsed.formatted_due}`;
       await load();
       await resyncReminders(reminders);
     } catch (err) {
@@ -399,6 +421,9 @@
     <h1 class="page-title">Today</h1>
     <p class="page-desc">{dateLabel}</p>
   </div>
+  <div class="bot-chip" aria-hidden="true">
+    <VectorBot size={36} />
+  </div>
 </div>
 
 <div class="home" class:has-sync={syncNeedsAttention}>
@@ -420,16 +445,16 @@
       <input
         class="input capture-input"
         bind:value={input}
-        placeholder="“20m laundry”"
+        placeholder="“20m follow up”"
         disabled={busy}
         aria-label="Note or reminder"
       />
       <button
         class="btn btn-primary capture-submit"
         type="submit"
-        disabled={busy || !input.trim()}
+        disabled={busy || !input.trim() || verdict === "checking"}
       >
-        {busy ? "…" : submitLabel}
+        {submitLabel}
       </button>
     </div>
     <div class="capture-status" role="status" aria-live="polite">
@@ -451,12 +476,15 @@
           {:else if verdict === "note"}
             <span class="verdict-text">
               <Icon name="notes" size={14} />
-              <span class="verdict-copy">No time set. Saves as a note. Try “20m” for a reminder.</span>
+              <span class="verdict-copy">No time found. Saves as a note. Try “20m” to make it a reminder.</span>
             </span>
           {:else}
             <span class="verdict-text">
-              <span class="verdict-copy nowrap">Couldn’t check for a time.</span>
+              <span class="verdict-copy">Couldn’t check for a time. You can still save it as a note.</span>
             </span>
+            <button class="text-action" type="button" onclick={quickAddNote} disabled={busy}>
+              Save as note
+            </button>
           {/if}
         </div>
       {:else if saved}
@@ -469,7 +497,7 @@
           {/if}
         </div>
       {:else}
-        <p class="capture-hint">Add a time to set a reminder; anything else is a note.</p>
+        <p class="capture-hint">Include a time for a reminder; anything else saves as a note.</p>
       {/if}
     </div>
     {#if captureFriendly}
@@ -611,7 +639,7 @@
             <div class="track-title">{live.media.title || "Unknown track"}</div>
             <div class="track-meta">
               {#if liveStale}
-                Updated {formatElapsed(live.updated_at, $now)} · controls off
+                Updated {formatElapsed(live.updated_at, $now)} · controls unavailable
               {:else}
                 {live.media.artist || live.media.source_app || "Media"}
               {/if}
@@ -809,11 +837,22 @@
   .home {
     display: flex;
     flex-direction: column;
-    gap: var(--space-8);
+    gap: var(--space-5);
   }
 
   .home.has-sync {
     gap: var(--space-4);
+  }
+
+  .bot-chip {
+    width: 52px;
+    height: 42px;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    display: grid;
+    place-items: center;
+    flex: none;
   }
 
   .band {
@@ -831,9 +870,9 @@
     flex-direction: column;
     gap: var(--space-2);
     padding: var(--space-4);
-    border: 1px solid var(--line-strong);
+    border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--surface-raised);
+    background: var(--surface);
   }
 
   .capture-head {
@@ -865,12 +904,13 @@
   }
 
   .capture-input {
-    height: 48px;
+    height: 46px;
   }
 
   .capture-submit {
-    min-width: 124px;
-    height: 48px;
+    min-width: 84px;
+    height: 46px;
+    padding: 0 18px;
     flex: none;
   }
 
@@ -1201,10 +1241,11 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--line);
+    padding: 14px 14px 14px 16px;
+    border: 1px solid #0b0b0d;
     border-radius: var(--radius);
-    background: var(--surface);
+    background: #0b0b0d;
+    color: #ffffff;
   }
 
   .device-main {
@@ -1221,9 +1262,9 @@
 
   .device-name {
     margin: 0;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--soft);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #a1a1aa;
     line-height: 1.3;
     white-space: nowrap;
     overflow: hidden;
@@ -1234,9 +1275,12 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--muted);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: #a1a1aa;
+    background: #18181b;
+    padding: 2px 8px;
+    border-radius: 999px;
     flex: none;
   }
 
@@ -1244,22 +1288,31 @@
     width: 6px;
     height: 6px;
     border-radius: 999px;
-    background: var(--muted);
+    background: #71717a;
+  }
+
+  .status.ok {
+    color: #34d399;
   }
 
   .status.ok .status-dot {
-    background: var(--green);
+    background: #34d399;
+  }
+
+  .status.warn {
+    color: #ffb454;
   }
 
   .status.warn .status-dot {
-    background: var(--signal);
+    background: #ffb454;
   }
 
   .track-title {
     margin-top: 3px;
-    font-size: 0.9375rem;
-    font-weight: 600;
+    font-size: 0.875rem;
+    font-weight: 700;
     letter-spacing: -0.01em;
+    color: #ffffff;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1267,8 +1320,8 @@
   }
 
   .track-meta {
-    color: var(--muted);
-    font-size: 0.8125rem;
+    color: #a1a1aa;
+    font-size: 0.75rem;
     margin-top: 1px;
     white-space: nowrap;
     overflow: hidden;
@@ -1278,8 +1331,8 @@
 
   .device-empty {
     margin: 4px 0 0;
-    color: var(--muted);
-    font-size: 0.875rem;
+    color: #a1a1aa;
+    font-size: 0.8125rem;
     line-height: 1.4;
   }
 
@@ -1289,7 +1342,7 @@
 
   .device-actions {
     display: flex;
-    gap: var(--space-1);
+    gap: 8px;
     flex: none;
   }
 
@@ -1297,35 +1350,37 @@
     width: 44px;
     height: 44px;
     border-radius: 999px;
-    border: 1px solid var(--line-strong);
-    background: var(--surface-strong);
-    color: var(--ink);
+    border: 0;
+    background: #ffffff;
+    color: #111111;
     display: grid;
     place-items: center;
     cursor: pointer;
   }
 
   .control:hover:not(:disabled) {
-    background: var(--surface-hover-strong);
-    border-color: var(--line-hover);
+    background: #e4e4e7;
   }
 
   .control-label {
     width: auto;
-    padding: 0 11px;
+    padding: 0 12px;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 0.8125rem;
-    font-weight: 600;
+    font-size: 0.75rem;
+    font-weight: 700;
     border-radius: 999px;
+    background: #27272a;
+    color: #ffffff;
+  }
+
+  .control-label:hover:not(:disabled) {
+    background: #3f3f46;
   }
 
   .control:disabled {
-    opacity: 1;
-    background: var(--surface);
-    border-color: var(--line);
-    color: var(--muted);
+    opacity: 0.45;
     cursor: not-allowed;
   }
 
@@ -1369,12 +1424,22 @@
     max-height: calc(100dvh - 24px);
     overflow-y: auto;
     padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
-    border: 1px solid var(--line-strong);
+    border: 1px solid var(--line);
     border-bottom: 0;
     border-radius: var(--radius) var(--radius) 0 0;
-    background: var(--surface-strong);
+    background: var(--surface);
     box-shadow: var(--shadow-sheet);
     overscroll-behavior: contain;
+  }
+
+  .controls-sheet .control {
+    background: var(--surface-strong);
+    color: var(--ink);
+    border: 1px solid var(--line);
+  }
+
+  .controls-sheet .control:hover:not(:disabled) {
+    background: var(--surface-hover-strong);
   }
 
   .sheet-error {
@@ -1454,7 +1519,7 @@
   .progress {
     height: 4px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--line);
     margin-top: 14px;
     overflow: hidden;
   }
@@ -1463,7 +1528,7 @@
     display: block;
     height: 100%;
     border-radius: inherit;
-    background: var(--signal);
+    background: var(--ink);
     transition: width 0.25s linear;
   }
 
@@ -1485,11 +1550,16 @@
     margin-top: var(--space-3);
   }
 
-  .play-main {
+  .controls-sheet .play-main {
     width: 52px;
     height: 52px;
-    color: var(--signal);
-    border-color: var(--signal-line);
+    background: var(--ink);
+    color: #ffffff;
+    border: 0;
+  }
+
+  .controls-sheet .play-main:hover:not(:disabled) {
+    background: #27272a;
   }
 
   .volume {
@@ -1502,7 +1572,7 @@
   .volume-range {
     flex: 1;
     height: 44px;
-    accent-color: var(--signal);
+    accent-color: var(--ink);
   }
 
   .volume-value {

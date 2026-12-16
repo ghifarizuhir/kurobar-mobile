@@ -81,7 +81,7 @@
     name="viewport"
     content="width=device-width, initial-scale=1, viewport-fit=cover"
   />
-  <meta name="theme-color" content="#08090a" />
+  <meta name="theme-color" content="#f5f5f7" />
 </svelte:head>
 
 <div class="shell">
@@ -180,20 +180,21 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 44px;
+    min-height: 36px;
     margin: 0;
-    padding: 0 0 0 6px;
-    border: 0;
-    background: transparent;
-    color: var(--muted);
-    font-size: 0.8125rem;
-    font-weight: 600;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 0.75rem;
+    font-weight: 700;
     white-space: nowrap;
     cursor: pointer;
   }
 
   .sync-status:hover {
-    color: var(--ink);
+    border-color: var(--line-hover);
   }
 
   .sync-dot {
@@ -205,59 +206,62 @@
   }
 
   .sync-status.ok {
-    color: var(--soft);
+    color: var(--ink);
   }
 
   .sync-status.ok .sync-dot {
-    background: var(--green);
+    background: #10b981;
   }
 
   .sync-status.warn {
-    color: var(--soft);
+    color: var(--signal);
   }
 
   .sync-status.warn .sync-dot {
-    background: var(--signal);
+    background: var(--amber);
   }
 
   .content {
     flex: 1;
-    padding: 4px 16px calc(var(--tabbar-height) + 10px);
+    padding: 4px 16px calc(var(--tabbar-height) + 16px);
   }
 
   .tabbar {
     position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    left: 16px;
+    right: 16px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
     z-index: 20;
-    width: min(100%, 560px);
-    height: var(--tabbar-height);
+    width: min(calc(100% - 32px), 528px);
+    height: 62px;
     margin: 0 auto;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 4px;
-    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--line);
-    background: var(--bg);
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
   }
 
   .tab {
-    height: 54px;
+    height: 48px;
     border: 0;
-    border-radius: var(--radius-control);
+    border-radius: 999px;
     background: transparent;
     color: var(--muted);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
+    gap: 2px;
     cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
   }
 
   .tab:hover {
-    color: var(--soft);
+    color: var(--ink);
   }
 
   .tab-icon {
@@ -266,17 +270,17 @@
   }
 
   .tab-label {
-    font-size: 0.75rem;
-    font-weight: 600;
+    font-size: 0.6875rem;
+    font-weight: 700;
     letter-spacing: 0.01em;
   }
 
   .tab.active {
-    color: var(--ink);
-    background: var(--surface-active);
+    color: #ffffff;
+    background: var(--ink);
   }
 
   .tab.active .tab-icon {
-    color: var(--ink);
+    color: #ffffff;
   }
 </style>
